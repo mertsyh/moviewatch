@@ -18,13 +18,13 @@ function message() {
   if (room.phase !== 'linked') {
     return room.failedDials
       ? ['Your networks can’t connect', 'One of you can try mobile data or add a TURN server below.']
-      : ['Waiting for your partner', `Ask them to enter with ${showCode(saved.code)}.`];
+      : ['Waiting for your friend', `Ask them to enter with ${showCode(saved.code)}.`];
   }
   const theirs = room.partnerMedia;
   if (theirs && myMedia?.key === theirs.key) return ['Watching together', theirs.title];
-  if (theirs) return ['Your partner opened', theirs.title];
-  if (myMedia) return ['Your partner is here', 'They haven’t opened your video yet.'];
-  return ['Your partner is here', 'Open the same film and it syncs by itself.'];
+  if (theirs) return ['Your friend opened', theirs.title];
+  if (myMedia) return ['Your friend is here', 'They haven’t opened your video yet.'];
+  return ['Your friend is here', 'Open the same film and it syncs by itself.'];
 }
 
 function render() {
@@ -32,11 +32,10 @@ function render() {
   const linked = room?.phase === 'linked';
   [$('headline').textContent, $('detail').textContent] = message();
   $('open').hidden = !linked || !room.partnerMedia || room.partnerMedia.key === myMedia?.key;
-  $('me').className = `seat me ${inside ? 'here' : ''} ${room?.meTalking ? 'talk' : ''}`;
-  $('them').className = `seat them ${linked ? 'here' : ''} ${room?.partnerTalking ? 'talk' : ''}`;
+  $('me').className = `person me ${inside ? 'here' : ''} ${room?.meTalking ? 'talk' : ''}`;
+  $('them').className = `person them ${linked ? 'here' : ''} ${room?.partnerTalking ? 'talk' : ''}`;
   $('entry').hidden = inside;
-  $('leave').hidden = !inside;
-  $('chat').hidden = !inside;
+  $('people').hidden = $('pair').hidden = !inside;
   $('mute').hidden = !inside || !room.talk;
   $('voice').hidden = !linked || !room.talk || !room.partnerTalk;
   if (!inside) return;
@@ -71,7 +70,7 @@ $('entry').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = cleanCode($('code').value);
   if (!isCode(code)) {
-    $('hint').textContent = 'The code has 10 characters, for example KFTRA-92QMX. Paste it exactly as your partner sent it.';
+    $('hint').textContent = 'The code has 10 characters, for example KFTRA-92QMX. Paste it exactly as your friend sent it.';
     $('hint').classList.add('error');
     $('code').focus();
     return;

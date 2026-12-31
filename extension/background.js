@@ -18,10 +18,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 const BADGE = {
-  waiting: ['…', '#B8860B'],
-  linked: ['2', '#1F7A5C'],
-  muted: ['×', '#A8324A'],
-  off: ['', '#000000'],
+  waiting: ['…', '#6b6b6b'],
+  linked: ['2', '#ffd54a'],
+  muted: ['×', '#c4321f'],
+  off: ['', '#6b6b6b'],
 };
 
 function setBadge(name) {
@@ -114,6 +114,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   else if (msg?.t === 'wish') {
     inTurn(() => editWish(msg)).then(reply);
     return true; // the reply comes later
+  } else if (msg?.t === 'emoji') {
+    fetch('emoji.json').then((r) => r.json()).then(reply, () => reply(null));
+    return true;
   } else if (msg?.t === 'wish-get') {
     inTurn(() => chrome.storage.local.get('wish')).then((s) => reply(s?.wish || wishlist.empty()));
     return true;

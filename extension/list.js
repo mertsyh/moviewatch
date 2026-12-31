@@ -39,7 +39,7 @@ function tile(f) {
 
 const GROUPS = [
   ['You both want', 'me them', (f) => f.mine && f.theirs],
-  ['Your partner wants', 'them', (f) => !f.mine],
+  ['Your friend wants', 'them', (f) => !f.mine],
   ['You want', 'me', (f) => !f.theirs],
 ];
 
@@ -93,8 +93,8 @@ $('button').addEventListener('change', () => store.set({ wishButton: $('button')
 function showPartner(phase) {
   $('partner').textContent =
     phase === 'linked'
-      ? 'Your partner is in the room, you see each other’s additions right away.'
-      : 'Your list stays here. Your partner’s additions update when you meet in a room.';
+      ? 'Your friend is in the room, you see each other’s additions right away.'
+      : 'Your list stays here. Your friend’s additions update when you meet in a room.';
 }
 
 let port = null;

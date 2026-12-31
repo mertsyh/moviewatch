@@ -24,7 +24,7 @@ export async function openRoom() {
   await chrome.offscreen.createDocument({
     url: `offscreen.html?${q}`,
     reasons: ['USER_MEDIA', 'WEB_RTC'],
-    justification: 'Voice chat with your partner while watching a film',
+    justification: 'Voice chat with your friend while watching a film',
   });
   await chrome.storage.local.set({ active: true });
 }

@@ -1,24 +1,18 @@
 <p align="center">
-  <img src="docs/hero.svg" width="100%" alt="Moviewatch: same film, same second, two homes.">
+  <img src="docs/hero.svg" width="100%" alt="Moviewatch: watch the same film at the same second.">
 </p>
 
 Moviewatch is a Chrome extension and a website that lets two people in different places watch the same film together. When one of you pauses, it pauses for the other too. You talk and chat while you watch, and pick the next film from a shared list. There is no sign-up, you just enter the same room code.
 
-<p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#usage">Usage</a> ·
-  <a href="#web-version">Web version</a> ·
-  <a href="#how-syncing-works">How it works</a> ·
-  <a href="#privacy">Privacy</a>
-</p>
+[Install](#install) | [Usage](#usage) | [Web version](#web-version) | [How it works](#how-syncing-works) | [Privacy](#privacy)
 
 <img src="docs/sync.svg" width="100%" alt="Two players side by side: when the left one pauses, so does the right one; when the right one jumps to 48:20, the left one follows.">
 
 ## What it does
 
 - **Sync:** Play, pause, seek and speed change on both sides at once. If one of you gets an ad or has to buffer, the other waits.
-- **Voice chat:** Your voices go straight to each other. The film gets quieter while your partner talks and comes back up when they stop.
-- **Text chat:** Opens at the bottom right of the film page. You can also write to each other without ever turning the microphone on.
+- **Voice chat:** Your voices go straight to each other. The film gets quieter while your friend talks and comes back up when they stop.
+- **Text chat:** Opens at the bottom right of the film page, in full screen too. Pick from 1,600 emoji, searchable in English and Turkish. Send a single one and it moves. You can write without ever turning the microphone on.
 - **Wish list:** Hover over a poster on a film site and press <kbd>+</kbd> to add the film. Your lists merge when you meet in a room.
 
 The extension works on YouTube, Netflix, Prime Video, Disney+, HBO Max, MUBI, tabii, Exxen, GAİN and Crunchyroll. On paid sites, each of you needs an account that can open the film.
@@ -37,7 +31,7 @@ Both of you do this, and it takes about a minute. You need Chrome 116 or newer.
 
 ## Usage
 
-<img src="docs/extension.png" align="right" width="290" alt="The extension popup: both people are in their seats, watching Metropolis together.">
+<img src="docs/extension.png" align="right" width="290" alt="The extension popup: you and your friend are in the room, watching Metropolis together.">
 
 1. One of you clicks the Moviewatch icon, copies the code and sends it to the other.
 2. The other pastes the code into their own Moviewatch popup.
@@ -57,15 +51,15 @@ With headphones, the film's sound doesn't leak into the microphone.
 
 ### Wish list
 
-<img src="docs/wishlist.png" width="100%" alt="The wish list page, with films you both want and films only your partner wants in separate groups.">
+<img src="docs/wishlist.png" width="100%" alt="The wish list page, with films you both want and films only your friend wants in separate groups.">
 
-You can add films without being in a room, and the list stays when you close the browser. The button on the poster shows who added the film: purple means it isn't on the list, orange means you added it, green means your partner did.
+You can add films without being in a room, and the list stays when you close the browser. The button on the poster shows who added the film: dark means it isn't on the list, yellow means you added it, white means your friend did.
 
 ## Web version
 
-<img src="docs/room.gif" width="100%" alt="Screen recording of the web version: entering the room, the partner arriving and taking their seat, chatting, and the 3, 2, 1 countdown starting.">
+<img src="docs/room.gif" width="100%" alt="Screen recording of the web version: entering the room, a friend joining, chatting, searching for a popcorn emoji and starting the 3, 2, 1 countdown.">
 
-The `web/` folder is the same room with nothing to install. You send an invite link, your partner clicks it and they're in. One of you can use the extension while the other uses the site.
+The `web/` folder is the same room with nothing to install. You send an invite link, your friend clicks it and they're in. One of you can use the extension while the other uses the site.
 
 - **YouTube** videos open inside the page and stay in sync.
 - **Sites like Netflix and Prime** can't be embedded in another page. For these, a small window floats over the film: you talk, chat, and use **Start together** to count down from 3 and press play at the same moment. The small window needs Chrome or Edge on a computer.
@@ -76,13 +70,13 @@ There is no build step, just serve the files:
 python -m http.server 8000 -d web
 ```
 
-Then open `http://localhost:8000`. For your partner to join, put the folder on any static host with HTTPS. Browsers don't allow the microphone on sites without it.
+Then open `http://localhost:8000`. For your friend to join, put the folder on any static host with HTTPS. Browsers don't allow the microphone on sites without it.
 
 ## How syncing works
 
 ```mermaid
 flowchart LR
-  A["You"] <-->|"voice, chat, sync (WebRTC)"| B["Your partner"]
+  A["You"] <-->|"voice, chat, sync (WebRTC)"| B["Your friend"]
   A -.->|"only to find each other"| P(["PeerJS server"])
   B -.-> P
 ```
@@ -103,7 +97,8 @@ Some networks block direct connections between two computers. First, one of you 
 - Voice and messages travel encrypted over WebRTC. Unless you add a TURN server, no other server sits in between.
 - The public PeerJS server only helps the two sides find each other, and the STUN servers of Google and Cloudflare are used to discover your network address.
 - The chat isn't saved anywhere and is erased when you leave the room.
-- The wish list stays in your browser and is only sent to your partner.
+- Moving emoji load from Google Fonts on both sides, so Google sees your IP address and which emoji was sent.
+- The wish list stays in your browser and is only sent to your friend.
 - A room has two places. While you are both in, a third person can't enter even with the code.
 
 ## Folders
@@ -114,14 +109,17 @@ extension/     Chrome extension (Manifest V3)
   offscreen.js   the room: connection, microphone, voice
   background.js  badge, shortcut, wish list
   wish.js        the + button on posters
+  chat-kit.js    emoji picker, same file as in web/
 web/           web version, nothing to install
   watch.js       YouTube player and syncing
   room.js        the room; speaks the same language as offscreen.js
 docs/          the images on this page
 ```
 
-There is no package manager and no build step, it is all plain JavaScript. If you change the message format, update `extension/offscreen.js` and `web/room.js` together.
+There is no package manager and no build step, it is all plain JavaScript. If you change the message format, update `extension/offscreen.js` and `web/room.js` together. `chat-kit.js` and `emoji.json` are the same in both folders, so copy any change across.
 
 ## Credits
 
-[PeerJS](https://peerjs.com) (MIT) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL). The license texts are in the `vendor/` folders.
+- [PeerJS](https://peerjs.com) (MIT) and [Figtree](https://github.com/erikdkennedy/figtree) (OFL). The license texts are in the `vendor/` folders.
+- Emoji names and search words come from [unicode-emoji-json](https://github.com/muan/unicode-emoji-json) (MIT), [emojilib](https://github.com/muan/emojilib) (MIT) and [Unicode CLDR](https://cldr.unicode.org) (Unicode License).
+- Moving emoji are [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/) by Google (CC BY 4.0).

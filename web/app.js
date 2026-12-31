@@ -52,8 +52,8 @@ function toast(text) {
 function headline() {
   if (!room) {
     return invited
-      ? ['Let’s watch together', 'You came with an invite link. Enter the room to connect with your partner.']
-      : ['Watch together', 'Enter the room and send your partner the invite link. Nothing to install.'];
+      ? ['Let’s watch together', 'You came with an invite link. Enter the room to connect with your friend.']
+      : ['Watch together', 'Enter the room and send your friend the invite link. Nothing to install.'];
   }
   const s = room.state;
   if (s.phase === 'offline') return ['Can’t reach the meeting server', 'If you’re online, wait a moment. It retries by itself.'];
@@ -62,18 +62,18 @@ function headline() {
   if (s.phase === 'waiting') {
     return s.failedDials
       ? ['Your networks can’t connect', 'One of you can try mobile data instead of Wi-Fi.']
-      : ['Waiting for partner', 'Send the invite link, one click and they’re in.'];
+      : ['Waiting for your friend', 'Send the invite link, one click and they’re in.'];
   }
   return ['What’s on?', ''];
 }
 
 function statusText(s) {
   if (s.phase !== 'linked') {
-    return { opening: 'Connecting', waiting: 'Waiting for partner', full: 'Room is full', offline: 'No internet' }[s.phase];
+    return { opening: 'Connecting', waiting: 'Waiting for your friend', full: 'Room is full', offline: 'No internet' }[s.phase];
   }
-  if (!s.partnerTalk) return 'Your partner turned voice off';
-  if (s.partnerMuted) return 'Your partner is muted';
-  return watch.synced ? 'In sync' : 'Your partner is here';
+  if (!s.partnerTalk) return 'Your friend turned voice off';
+  if (s.partnerMuted) return 'Your friend is muted';
+  return watch.synced ? 'In sync' : 'Your friend is here';
 }
 
 function render() {
@@ -90,8 +90,8 @@ function render() {
   el.inviteNav.hidden = !playing || linked;
   el.change.hidden = el.full.hidden = !playing;
 
-  el.me.className = `seat me ${room ? 'here' : ''} ${s?.meTalking ? 'talk' : ''}`;
-  el.them.className = `seat them ${linked ? 'here' : ''} ${s?.partnerTalking ? 'talk' : ''}`;
+  el.me.className = `person me ${room ? 'here' : ''} ${s?.meTalking ? 'talk' : ''}`;
+  el.them.className = `person them ${linked ? 'here' : ''} ${s?.partnerTalking ? 'talk' : ''}`;
   if (!room) return;
 
   const noMic = s.mic === 'missing';
@@ -108,7 +108,7 @@ function render() {
   const elsewhere = theirs && !/youtube\.com:/.test(theirs.key);
   el.theirs.hidden = !elsewhere;
   if (elsewhere) {
-    el.theirs.textContent = `Your partner opened: ${theirs.title}`;
+    el.theirs.textContent = `Your friend opened: ${theirs.title}`;
     el.theirs.href = theirs.url;
   }
 
@@ -116,7 +116,7 @@ function render() {
   meDot.className = `me here ${s.meTalking ? 'talk' : ''}`;
   themDot.className = `them ${linked ? 'here' : ''} ${s.partnerTalking ? 'talk' : ''}`;
   if (!statusHold) el.status.textContent = statusText(s);
-  el.message.placeholder = linked ? 'Write a message' : 'Waiting for your partner';
+  el.message.placeholder = linked ? 'Write a message' : 'Waiting for your friend';
   el.countStart.hidden = playing;
   el.countStart.disabled = !linked;
 }
@@ -146,8 +146,8 @@ function enter() {
     voiceEl: el.voiceOut,
     on: {
       change(s) {
-        if (phase === 'linked' && s.phase !== 'linked') toast('Your partner lost connection');
-        if (phase !== 'linked' && s.phase === 'linked') toast('Your partner joined');
+        if (phase === 'linked' && s.phase !== 'linked') toast('Your friend lost connection');
+        if (phase !== 'linked' && s.phase === 'linked') toast('Your friend joined');
         phase = s.phase;
         if (s.mic !== lastMic && s.mic === 'missing') {
           toast('Couldn’t open the microphone. Allow it from the icon in the address bar, then press “Chat only” and “Voice on”.');
@@ -199,7 +199,7 @@ for (const button of [el.inviteBig, el.inviteNav]) {
     const link = `${location.origin}${location.pathname}#${code}`;
     try {
       await navigator.clipboard.writeText(link);
-      toast('Invite link copied, send it to your partner');
+      toast('Invite link copied, send it to your friend');
     } catch {
       toast(link);
     }
@@ -246,6 +246,7 @@ let statusHold = false; // in single-line mode the last message takes the place 
 
 function setSmall(value) {
   small = value;
+  if (small) picker.close();
   if (!small || pip) unread = 0;
   el.panel.hidden = small && !pip;
   el.panel.classList.toggle('small', small && !!pip);
@@ -267,8 +268,8 @@ function addMessage(from, text) {
   el.log.querySelector('.empty')?.remove();
   const p = document.createElement('p');
   p.className = from === 'me' ? 'me-says' : 'them-says';
-  p.textContent = text;
   el.log.append(p);
+  chatKit.fill(p, text, toEnd);
   while (el.log.children.length > 200) el.log.firstElementChild.remove();
   el.log.scrollTop = el.log.scrollHeight;
   if (from === 'me' || !small) return;
@@ -306,10 +307,33 @@ function clearMessages() {
 function sendMessage() {
   const text = el.message.value.trim();
   if (!text) return;
-  if (!room.send({ t: 'chat', text })) return toast('You can write once your partner is here');
+  if (!room.send({ t: 'chat', text })) return toast('You can write once your friend is here');
   addMessage('me', text);
   el.message.value = '';
 }
+
+const kitStyle = document.createElement('style');
+kitStyle.textContent = chatKit.css;
+document.head.append(kitStyle);
+
+const toEnd = () => (el.log.scrollTop = el.log.scrollHeight);
+new ResizeObserver(toEnd).observe(el.log); // the newest message stays visible when the picker or keyboard opens
+
+const picker = chatKit.createPicker({
+  input: el.message,
+  button: el.smile,
+  loadEmoji: async () => (await fetch('emoji.json')).json(),
+  store: {
+    get: async (key) => JSON.parse(saved.get(`chat:${key}`) || 'null'),
+    set: async (key, value) => saved.set(`chat:${key}`, JSON.stringify(value)),
+  },
+});
+el.panel.querySelector('footer').before(picker.box);
+el.panel.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !picker.close()) return;
+  e.stopImmediatePropagation(); // the first Escape closes the picker, the next one the chat
+  el.message.focus();
+}, true);
 
 el.message.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
@@ -367,7 +391,7 @@ async function float() {
   const css = w.document.createElement('link');
   css.rel = 'stylesheet';
   css.href = new URL('style.css', location.href);
-  w.document.head.append(css);
+  w.document.head.append(css, kitStyle.cloneNode(true));
   w.document.documentElement.lang = 'en';
   w.document.title = 'Moviewatch';
   w.document.body.className = 'pip';

@@ -4,23 +4,15 @@
 <title>Moviewatch</title>
 <link rel="stylesheet" href="style.css">
 <body class="popup">
-  <div class="screen" role="status">
+  <header>
+    <span class="brand"><img src="icons/48.png" alt="">Moviewatch</span>
+    <button id="list" type="button">Wish list</button>
+  </header>
+
+  <div role="status">
     <p id="headline"></p>
     <p id="detail"></p>
-    <button id="open" type="button" hidden>Open the same</button>
-  </div>
-
-  <div class="seats">
-    <section class="seat me" id="me">
-      <svg viewBox="0 0 120 84" aria-hidden="true"><path class="head" d="M60 6c13 0 21 10 21 23 0 9-4 16-9 20v14H48V49c-5-4-9-11-9-20C39 16 47 6 60 6z"/><path class="chair" d="M22 84V58c0-8 6-14 14-14h48c8 0 14 6 14 14v26z"/><path class="arm" d="M6 84V68a7 7 0 0 1 14 0v16zM100 84V68a7 7 0 0 1 14 0v16z"/></svg>
-      <h2>You</h2>
-      <button id="mute" type="button" hidden></button>
-    </section>
-    <section class="seat them" id="them">
-      <svg viewBox="0 0 120 84" aria-hidden="true"><path class="head" d="M60 4c17 0 25 12 25 28 0 12-2 24-4 31H39c-2-7-4-19-4-31C35 16 43 4 60 4z"/><path class="chair" d="M22 84V58c0-8 6-14 14-14h48c8 0 14 6 14 14v26z"/><path class="arm" d="M6 84V68a7 7 0 0 1 14 0v16zM100 84V68a7 7 0 0 1 14 0v16z"/></svg>
-      <h2>Partner</h2>
-      <input id="voice" type="range" min="0" max="100" aria-label="Your partner’s volume" hidden>
-    </section>
+    <button id="open" type="button" class="primary" hidden>Open the same</button>
   </div>
 
   <form id="entry">
@@ -29,26 +21,31 @@
       <input id="code" autocomplete="off" spellcheck="false" maxlength="14" aria-describedby="hint">
       <button id="copy" type="button">Copy</button>
     </div>
-    <p id="hint">Send this code to your partner or paste theirs here. It is saved, so you only do this once.</p>
+    <p id="hint">Send this code to your friend or paste theirs here. It’s saved for next time.</p>
     <button id="join" class="primary">Enter room</button>
   </form>
-  <div class="pair">
-    <button id="chat" type="button" title="Opens at the bottom right of the film page" hidden>Open chat</button>
-    <button id="list" type="button">Wish list</button>
+
+  <ul class="people" id="people" hidden>
+    <li id="me"><i></i><span>You</span><button id="mute" type="button" hidden></button></li>
+    <li id="them"><i></i><span>Friend</span><input id="voice" type="range" min="0" max="100" aria-label="Your friend’s volume" hidden></li>
+  </ul>
+  <div class="pair" id="pair" hidden>
+    <button id="chat" type="button" title="Opens at the bottom right of the film page">Open chat</button>
+    <button id="leave" type="button">Leave room</button>
   </div>
-  <button id="leave" type="button" hidden>Leave room</button>
-
-
-  <label class="check"><input id="talk" type="checkbox"> Voice chat</label>
-  <p id="talkHint">Turn it off to only write to each other.</p>
-  <label class="check"><input id="duck" type="checkbox"> Lower the film while your partner talks</label>
 
   <details>
-    <summary>If you can’t connect</summary>
-    <p>Some networks block direct connections between two computers. In that case enter the details of a TURN server; only one of you needs to. It takes effect when you re-enter the room.</p>
-    <label>Address <input id="turn" placeholder="turn:example.com:3478" autocomplete="off" spellcheck="false"></label>
-    <label>Username <input id="turnUser" autocomplete="off" spellcheck="false"></label>
-    <label>Password <input id="turnPass" type="password" autocomplete="off"></label>
+    <summary>Settings</summary>
+    <label class="check"><input id="talk" type="checkbox"> Voice chat</label>
+    <p class="fine">Turn it off to only write to each other.</p>
+    <label class="check"><input id="duck" type="checkbox"> Lower the film while your friend talks</label>
+    <div class="turn">
+      <strong>If you can’t connect</strong>
+      <p class="fine">Some networks block direct connections. Enter the details of a TURN server, one of you is enough, then enter the room again.</p>
+      <label>Address <input id="turn" placeholder="turn:example.com:3478" autocomplete="off" spellcheck="false"></label>
+      <label>Username <input id="turnUser" autocomplete="off" spellcheck="false"></label>
+      <label>Password <input id="turnPass" type="password" autocomplete="off"></label>
+    </div>
   </details>
   <script src="wishlist.js"></script>
   <script type="module" src="popup.js"></script>

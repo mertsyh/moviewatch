@@ -195,16 +195,14 @@
   ui.innerHTML = `
     <style>
       button { position: fixed; display: flex; align-items: center; height: 36px; min-width: 36px; padding: 0 9px; border: 0; border-radius: 18px;
-        background: #26102b; color: #f3eaf4; box-shadow: 0 0 0 1.5px #f3eaf466, 0 4px 16px #0009; cursor: pointer; pointer-events: auto;
+        background: #1f1f1f; color: #f3f3f3; box-shadow: 0 0 0 1.5px #ffffff59, 0 4px 16px #0008; cursor: pointer; pointer-events: auto;
         font: 600 14px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
-      button:hover { background: #4a2550; }
+      button:hover { background: #3b3b3b; }
       svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-      .theirs { background: #7fe0c3; color: #26102b; } .theirs:hover { background: #9af0d6; }
-      .mine { background: #ffb86b; color: #26102b; } .mine:hover { background: #ffc78a; }
-      .mine.theirs { background: linear-gradient(100deg, #ffb86b 50%, #7fe0c3 50%); }
+      .theirs { background: #fff; color: #1b1b1b; } .theirs:hover { background: #ececec; }
+      .mine { background: #ffd54a; color: #1b1b1b; } .mine:hover { background: #ffe07a; }
       .check, .mine .plus { display: none; } .mine .check { display: block; }
       span { display: none; padding: 0 5px 0 8px; } button:hover span, .say span { display: block; }
-      .mine.theirs:hover { background: #ffb86b; }
       [hidden] { display: none; }
     </style>
     <button type="button" tabindex="-1" hidden>
@@ -228,7 +226,7 @@
         ? 'You both want this'
         : 'On your list, click to remove'
       : f?.theirs
-        ? 'Your partner wants this, add it too'
+        ? 'Your friend wants this, add it too'
         : 'Add to wish list';
     button.setAttribute('aria-label', `${current.title}: ${label.textContent}`);
   }

@@ -209,9 +209,9 @@ export function createWatch({ room, toast, onOpen }) {
       at: now(),
     };
     reconcile();
-    if (joining || !before) toast('You’re in sync with your partner');
-    else if (before.playing !== shared.playing) toast(shared.playing ? 'Your partner resumed' : 'Your partner paused');
-    else if (Math.abs(before.time - shared.time) > 1.5) toast(`Your partner jumped to ${clock(shared.time)}`);
+    if (joining || !before) toast('You’re in sync with your friend');
+    else if (before.playing !== shared.playing) toast(shared.playing ? 'Your friend resumed' : 'Your friend paused');
+    else if (Math.abs(before.time - shared.time) > 1.5) toast(`Your friend jumped to ${clock(shared.time)}`);
   }
 
   function setPartnerBusy(value) {
@@ -220,7 +220,7 @@ export function createWatch({ room, toast, onOpen }) {
     partnerBusy = value;
     partnerBusyAt = now();
     if (value && shared?.playing) {
-      toast(value === 'ad' ? 'Your partner has an ad, waiting' : 'Your partner’s video is loading, waiting');
+      toast(value === 'ad' ? 'Your friend has an ad, waiting' : 'Your friend’s video is loading, waiting');
     }
   }
 
@@ -282,7 +282,7 @@ export function createWatch({ room, toast, onOpen }) {
     const theirs = media?.key.match(/^(?:m\.|music\.)?youtube\.com:([\w-]{11})$/)?.[1];
     // If the partner picked another video, open it too. If both picked at once, the higher v wins.
     if (theirs && theirs !== id && (!id || !media.pick || newer(media.pick, pick))) {
-      toast('Your partner opened a video');
+      toast('Your friend opened a video');
       load(theirs, media.pick || pick);
       return;
     }

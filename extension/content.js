@@ -217,9 +217,9 @@
       at: now(),
     };
     reconcile();
-    if (joining || !before) toast('You’re in sync with your partner');
-    else if (before.playing !== shared.playing) toast(shared.playing ? 'Your partner resumed' : 'Your partner paused');
-    else if (Math.abs(before.time - shared.time) > 1.2) toast(`Your partner jumped to ${clock(shared.time)}`);
+    if (joining || !before) toast('You’re in sync with your friend');
+    else if (before.playing !== shared.playing) toast(shared.playing ? 'Your friend resumed' : 'Your friend paused');
+    else if (Math.abs(before.time - shared.time) > 1.2) toast(`Your friend jumped to ${clock(shared.time)}`);
   }
 
   function setPartnerBusy(value) {
@@ -228,7 +228,7 @@
     partnerBusy = value;
     partnerBusyAt = now();
     if (value && shared?.playing) {
-      toast(value === 'ad' ? 'Your partner has an ad, waiting' : 'Your partner’s video is loading, waiting');
+      toast(value === 'ad' ? 'Your friend has an ad, waiting' : 'Your friend’s video is loading, waiting');
     }
   }
 
@@ -416,61 +416,66 @@
   ui.innerHTML = `
     <style>
       * { box-sizing: border-box; }
+      .root { --bg: #1f1f1f; --raise: #333; --press: #444; --line: #4a4a4a; --text: #f3f3f3; --soft: #adadad; --accent: #ffd54a; --ink: #1b1b1b;
+        position: absolute; inset: 0; font: 450 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--text); color-scheme: dark; }
       .wrap, .dock { position: absolute; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
       .wrap > *, .dock > * { pointer-events: auto; }
       .wrap { top: 16px; }
       .dock { bottom: 92px; } /* keeps the player's full screen button below it clear */
-      .root { position: absolute; inset: 0;
-        font: 500 14px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f3eaf4; }
-      .bar, .note { background: #26102bf0; box-shadow: 0 6px 24px #0007; }
-      .bar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 22px; transition: opacity .25s; }
-      .idle .bar { opacity: 0; pointer-events: none; }
-      .who { display: flex; gap: 6px; }
-      .who i { width: 12px; height: 12px; border-radius: 6px 6px 3px 3px; background: #6d4a72; transition: background .15s, box-shadow .15s; }
-      .who .me.here { background: #ffb86b; } .who .them.here { background: #7fe0c3; }
-      .who .me.talk { box-shadow: 0 0 0 4px #ffb86b55; } .who .them.talk { box-shadow: 0 0 0 4px #7fe0c355; }
       button, a { font: inherit; color: inherit; border: 0; cursor: pointer; text-decoration: none; }
-      button:focus-visible, a:focus-visible { outline: 2px solid #dce6ff; outline-offset: 2px; }
-      .mic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #4a2550; }
-      .mic:hover { background: #5d3064; }
-      .mic.off { background: #a8324a; }
+      button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+      p { margin: 0; }
+
+      .bar, .note, .chat, .bubble { background: #1f1f1ff2; box-shadow: 0 2px 14px #0006; }
+      .bar { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 13px; border-radius: 10px; transition: opacity .25s; }
+      .idle .bar { opacity: 0; pointer-events: none; }
+      .status { margin: 0 8px 0 5px; font-weight: 550; }
+      .who { display: flex; gap: 5px; }
+      .who i { width: 9px; height: 9px; border-radius: 50%; background: #5c5c5c; transition: box-shadow .15s; }
+      .who .me.here { background: var(--accent); } .who .them.here { background: #fff; }
+      .who .talk { box-shadow: 0 0 0 3px #ffffff4d; }
+      .mic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: none; }
+      .mic:hover { background: var(--raise); }
+      .mic.off { color: #ff8b78; }
       .mic .slash { display: none; } .mic.off .slash { display: block; }
       .talk-to { position: relative; }
-      .count { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 5px; border-radius: 9px;
-        background: #7fe0c3; color: #26102b; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
-      .bubble { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #26102bf0;
-        box-shadow: 0 6px 24px #0007; transition: opacity .25s; }
-      .bubble:hover { background: #4a2550; }
-      .bubble svg { width: 22px; height: 22px; }
+      .count { position: absolute; top: -3px; right: -3px; min-width: 17px; padding: 0 4px; border-radius: 9px;
+        background: var(--accent); color: var(--ink); font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; }
+      .bubble { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; transition: opacity .25s; }
+      .bubble:hover { background: var(--raise); }
+      .bubble svg { width: 20px; height: 20px; }
       .idle .bubble:not(.new) { opacity: .45; }
+
       .idle .chat:not(:focus-within) { opacity: .72; }
-      .chat { display: flex; flex-direction: column; width: 300px; max-width: calc(100vw - 32px); height: 340px; max-height: calc(100vh - 170px);
-        border-radius: 14px; background: #26102bf2; box-shadow: 0 6px 24px #0007; overflow: hidden; transition: opacity .25s; }
-      .chat header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 14px; font-weight: 650; }
-      .chat header span { flex: 1; }
-      .chat header button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: none; }
-      .chat header button:hover { background: #4a2550; }
-      .log { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 10px; overflow-y: auto; overscroll-behavior: contain;
-        scrollbar-width: thin; scrollbar-color: #6d4a72 transparent; user-select: text; }
-      .log p { margin: 0; max-width: 85%; padding: 6px 11px; border-radius: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .chat { display: flex; flex-direction: column; width: 320px; max-width: calc(100vw - 32px); height: 440px; max-height: calc(100vh - 170px);
+        border-radius: 12px; overflow: hidden; transition: opacity .25s; }
+      .chat > header { display: flex; align-items: center; gap: 2px; padding: 8px 8px 6px 14px; font-weight: 600; }
+      .chat > header span { flex: 1; }
+      .chat > header button, .smile { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border-radius: 7px; background: none; color: var(--soft); }
+      .chat > header button:hover, .smile:hover, .smile[aria-expanded=true] { background: var(--raise); color: var(--text); }
+      .log { flex: 1; min-height: 60px; display: flex; flex-direction: column; gap: 5px; padding: 4px 12px 10px; overflow-y: auto; overscroll-behavior: contain;
+        scrollbar-width: thin; scrollbar-color: var(--line) transparent; user-select: text; }
+      .log p { max-width: 84%; padding: 6px 11px; border-radius: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
       .log p:first-of-type { margin-top: auto; }
-      .log .me-says { align-self: flex-end; background: #6b3f2c; border-bottom-right-radius: 4px; }
-      .log .them-says { align-self: flex-start; background: #1f5a50; border-bottom-left-radius: 4px; }
-      .log .empty { margin: auto; background: none; color: #c9b3cd; text-align: center; }
-      .chat footer { display: flex; gap: 6px; padding: 8px; }
-      .chat input { flex: 1; min-width: 0; padding: 8px 11px; border: 1px solid #6d4a72; border-radius: 9px; background: #1b0a1f; color: inherit; font: inherit; }
-      .chat input:focus { outline: 2px solid #dce6ff; outline-offset: -1px; }
-      .chat input::placeholder { color: #b79fbb; }
-      .chat .send { padding: 8px 12px; border-radius: 9px; background: #dce6ff; color: #26102b; font-weight: 650; }
-      .preview { max-width: 280px; padding: 9px 13px; border-radius: 12px 12px 4px 12px; background: #1f5a50; box-shadow: 0 6px 24px #0007;
+      .log .me-says { align-self: flex-end; background: var(--accent); color: var(--ink); }
+      .log .them-says { align-self: flex-start; background: var(--raise); }
+      .log .empty { margin: auto; background: none; color: var(--soft); text-align: center; }
+      .chat footer { display: flex; align-items: center; gap: 4px; margin: 0 8px 8px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
+      .chat footer:focus-within { border-color: var(--soft); }
+      .chat footer input { flex: 1; min-width: 0; padding: 5px 4px; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+      .chat input::placeholder { color: var(--soft); }
+      .chat .send { padding: 5px 12px; border-radius: 7px; background: var(--text); color: var(--bg); font-weight: 600; }
+
+      .preview { max-width: 280px; padding: 8px 12px; border-radius: 12px; background: #333333f5; box-shadow: 0 2px 14px #0006;
         text-align: left; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-      .note { max-width: 320px; padding: 12px 14px; border-radius: 14px; }
-      .note p { margin: 0; overflow-wrap: anywhere; }
+      .note { max-width: 320px; padding: 12px 14px; border-radius: 10px; }
+      .note p { overflow-wrap: anywhere; }
       .note div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-      .note a, .note button { padding: 6px 12px; border-radius: 8px; background: #4a2550; }
-      .note a { background: #dce6ff; color: #26102b; font-weight: 600; }
-      .toast { padding: 8px 14px; }
-      .toast.acts { cursor: pointer; background: #dce6ff; color: #26102b; }
+      .note a, .note button { padding: 6px 12px; border-radius: 7px; background: var(--raise); font-weight: 550; }
+      .note a { background: var(--text); color: var(--bg); }
+      .toast { padding: 8px 13px; }
+      .toast.acts { cursor: pointer; background: var(--text); color: var(--bg); }
+      ${chatKit.css}
       [hidden] { display: none !important; }
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     </style>
@@ -500,7 +505,10 @@
           <button class="hide" type="button" aria-label="Close chat" title="Close"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button>
         </header>
         <div class="log" role="log"></div>
-        <footer><input maxlength="1000" autocomplete="off" aria-label="Message"><button class="send" type="button">Send</button></footer>
+        <footer>
+          <button class="smile" type="button" aria-label="Emoji" title="Emoji"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M6 10.6c.7 1.2 1.8 1.8 3 1.8s2.3-.6 3-1.8M6.7 6.9v.2M11.3 6.9v.2"/></svg></button>
+          <input maxlength="1000" autocomplete="off" aria-label="Message"><button class="send" type="button">Send</button>
+        </footer>
       </section>
       <button class="preview" type="button" hidden></button>
       <button class="bubble talk-to" type="button" aria-label="Open chat" title="Open chat (Alt+Y)" hidden>${CHAT_ICON}<b class="count" hidden></b></button>
@@ -536,7 +544,7 @@
 
   const STATUS = {
     opening: 'Connecting',
-    waiting: 'Waiting for your partner',
+    waiting: 'Waiting for your friend',
     full: 'Room is full',
     offline: 'No internet connection',
   };
@@ -551,13 +559,13 @@
     $('.status').textContent = !linked
       ? STATUS[room.phase]
       : !room.partnerTalk
-        ? 'Your partner turned voice off, you can chat'
+        ? 'Your friend turned voice off, you can chat'
         : room.partnerMuted
-          ? 'Your partner is muted'
+          ? 'Your friend is muted'
           : synced()
             ? 'In sync'
-            : 'Your partner is here';
-    $('.chat input').placeholder = linked ? 'Write a message' : 'You can write once your partner is here';
+            : 'Your friend is here';
+    chatInput.placeholder = linked ? 'Write a message' : 'You can write once your friend is here';
     $('.mute').hidden = !room.talk;
     $('.mute').classList.toggle('off', room.muted);
     $('.mute').setAttribute('aria-label', room.muted ? 'Unmute mic' : 'Mute mic');
@@ -567,7 +575,7 @@
     const differs = !!theirs && !sameContent() && dismissed !== pair() && (isActive || !media);
     $('.differ').hidden = !differs;
     if (differs) {
-      $('.differ p').textContent = `Your partner opened: ${theirs.title}`;
+      $('.differ p').textContent = `Your friend opened: ${theirs.title}`;
       $('.differ a').href = theirs.url;
       $('.anyway').hidden = !media;
     }
@@ -586,8 +594,11 @@
   let unread = 0;
   let previewTimer;
   let focusBefore = null;
-  const chatInput = $('.chat input');
+  const chatInput = $('.chat footer input');
   const log = $('.log');
+
+  const toEnd = () => (log.scrollTop = log.scrollHeight);
+  new ResizeObserver(toEnd).observe(log); // the newest message stays visible when the picker opens
 
   function showChat(state) {
     chatState = state;
@@ -625,8 +636,8 @@
     for (const { from, text } of entries) {
       const p = document.createElement('p');
       p.className = from === 'me' ? 'me-says' : 'them-says';
-      p.textContent = text;
       log.append(p);
+      chatKit.fill(p, text, toEnd);
     }
     while (log.children.length > 200) log.firstChild.remove();
     if (!log.children.length) {
@@ -635,7 +646,7 @@
       p.textContent = 'No messages yet. They are erased when you leave the room.';
       log.append(p);
     }
-    log.scrollTop = log.scrollHeight;
+    toEnd();
     const last = entries.at(-1);
     if (history || last?.from !== 'them' || chatState === 'open') return;
     unread++;
@@ -650,12 +661,23 @@
     const text = chatInput.value.trim();
     if (!text) return;
     if (room?.phase !== 'linked') {
-      toast('You can write once your partner is here');
+      toast('You can write once your friend is here');
       return;
     }
     port.postMessage({ t: 'chat', text });
     chatInput.value = '';
   }
+
+  const picker = chatKit.createPicker({
+    input: chatInput,
+    button: $('.smile'),
+    loadEmoji: () => chrome.runtime.sendMessage({ t: 'emoji' }),
+    store: {
+      get: async (key) => (await chrome.storage.local.get(key))[key],
+      set: (key, value) => chrome.storage.local.set({ [key]: value }),
+    },
+  });
+  $('.chat footer').before(picker.box);
 
   for (const el of [$('.bubble'), $('.preview')]) el.addEventListener('click', () => setChat('open'));
   $('.bar .talk-to').addEventListener('click', () => setChat(chatState === 'open' ? 'min' : 'open'));
@@ -681,7 +703,7 @@
     if (!down || e.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      setChat(chatState === 'open' ? 'min' : chatState);
+      if (!picker.close()) setChat(chatState === 'open' ? 'min' : chatState);
     } else if (e.key === 'Enter' && ui.activeElement === chatInput) {
       e.preventDefault();
       sendChat();
@@ -716,9 +738,9 @@
     room = msg.room;
     isActive = msg.active;
     if (before?.phase === 'linked' && room.phase !== 'linked') {
-      toast('Your partner lost connection');
+      toast('Your friend lost connection');
       partnerBusy = null;
-    } else if (before && before.phase !== 'linked' && room.phase === 'linked') toast('Your partner joined');
+    } else if (before && before.phase !== 'linked' && room.phase === 'linked') toast('Your friend joined');
     if (room.mediaSeq !== mediaSeq || (!wasSynced && synced())) {
       mediaSeq = room.mediaSeq;
       partnerBusy = null;
@@ -740,10 +762,10 @@
     const [f] = fresh;
     const text =
       fresh.length > 1
-        ? `Your partner added ${fresh.length} films to the wish list`
+        ? `Your friend added ${fresh.length} films to the wish list`
         : f.mine
           ? `You both want: ${f.title}`
-          : `Your partner added: ${f.title}`;
+          : `Your friend added: ${f.title}`;
     toast(text, () => chrome.runtime.sendMessage({ t: 'show-list' }));
   }
 
