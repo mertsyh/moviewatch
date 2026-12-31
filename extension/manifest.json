@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Moviewatch",
   "version": "1.3.1",
-  "description": "Birlikte izleyin: oynatma eşitlenir, sesiniz doğrudan birbirinize gider.",
+  "description": "Watch together: playback stays in sync and your voices go straight to each other.",
   "minimum_chrome_version": "116",
   "permissions": ["offscreen", "storage", "scripting"],
   "host_permissions": [
@@ -30,7 +30,7 @@
   "commands": {
     "toggle-mute": {
       "suggested_key": { "default": "Alt+M" },
-      "description": "Mikrofonu aç / kapat"
+      "description": "Mute / unmute the microphone"
     }
   },
   "content_scripts": [

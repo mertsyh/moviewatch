@@ -12,19 +12,19 @@ $('talk').checked = saved.talk ?? true;
 for (const id of ['turn', 'turnUser', 'turnPass']) $(id).value = saved[id] || '';
 
 function message() {
-  if (!room) return ['Birlikte izleyin', 'İkiniz de aynı kodla girince sesiniz ve filminiz bağlanır.'];
-  if (room.phase === 'offline') return ['Buluşma sunucusuna ulaşılamıyor', 'İnternetin varsa biraz bekle, kendiliğinden yeniden denenir.'];
-  if (room.phase === 'full') return ['Oda dolu', 'Bu kodla iki kişi zaten içeride. Az önce çıktıysan birkaç saniye bekle.'];
+  if (!room) return ['Watch together', 'Enter the same code and your voices and film connect.'];
+  if (room.phase === 'offline') return ['Can’t reach the meeting server', 'If you’re online, wait a moment. It retries by itself.'];
+  if (room.phase === 'full') return ['Room is full', 'Two people are already in with this code. If you just left, wait a few seconds.'];
   if (room.phase !== 'linked') {
     return room.failedDials
-      ? ['Ağlarınız bağlanamıyor', 'Biriniz telefonun internetini denesin ya da aşağıdan TURN sunucusu eklesin.']
-      : ['Partnerin bekleniyor', `O da ${showCode(saved.code)} koduyla girsin.`];
+      ? ['Your networks can’t connect', 'One of you can try mobile data or add a TURN server below.']
+      : ['Waiting for your partner', `Ask them to enter with ${showCode(saved.code)}.`];
   }
   const theirs = room.partnerMedia;
-  if (theirs && myMedia?.key === theirs.key) return ['Birlikte izliyorsunuz', theirs.title];
-  if (theirs) return ['Partnerin şunu açtı', theirs.title];
-  if (myMedia) return ['Partnerin burada', 'Senin açtığın videoyu henüz açmadı.'];
-  return ['Partnerin burada', 'Aynı filmi açın, gerisi kendiliğinden eşitlenir.'];
+  if (theirs && myMedia?.key === theirs.key) return ['Watching together', theirs.title];
+  if (theirs) return ['Your partner opened', theirs.title];
+  if (myMedia) return ['Your partner is here', 'They haven’t opened your video yet.'];
+  return ['Your partner is here', 'Open the same film and it syncs by itself.'];
 }
 
 function render() {
@@ -44,7 +44,7 @@ function render() {
   const noMic = room.mic === 'missing';
   $('mute').disabled = noMic;
   $('mute').classList.toggle('off', room.muted || noMic);
-  $('mute').textContent = noMic ? 'Mikrofon yok' : room.muted ? 'Mikrofonu aç' : 'Mikrofonu kapat';
+  $('mute').textContent = noMic ? 'No microphone' : room.muted ? 'Unmute mic' : 'Mute mic';
   if (document.activeElement !== $('voice')) $('voice').value = room.voice;
 }
 
@@ -58,7 +58,7 @@ function watch() {
   });
 }
 
-// Mikrofon izni yoksa ayrı sekmede sorar (izin penceresi popup'ı kapatıyor); gerisini o sekme yapar.
+// Without microphone permission, ask in a separate tab (the permission prompt closes the popup); that tab does the rest.
 async function micAllowed() {
   const permission = await navigator.permissions.query({ name: 'microphone' });
   if (permission.state === 'granted') return true;
@@ -71,7 +71,7 @@ $('entry').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = cleanCode($('code').value);
   if (!isCode(code)) {
-    $('hint').textContent = 'Kod 10 karakter olmalı, örneğin KFTRA-92QMX. Partnerinin gönderdiğini olduğu gibi yapıştır.';
+    $('hint').textContent = 'The code has 10 characters, for example KFTRA-92QMX. Paste it exactly as your partner sent it.';
     $('hint').classList.add('error');
     $('code').focus();
     return;
@@ -88,8 +88,8 @@ $('copy').addEventListener('click', async () => {
   const code = cleanCode($('code').value);
   await navigator.clipboard.writeText(showCode(code));
   if (isCode(code)) await store.set({ code });
-  $('copy').textContent = 'Kopyalandı';
-  setTimeout(() => ($('copy').textContent = 'Kopyala'), 1500);
+  $('copy').textContent = 'Copied';
+  setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
 });
 
 $('leave').addEventListener('click', async () => {
@@ -127,14 +127,14 @@ $('list').addEventListener('click', async () => {
 });
 const { wish, partnerWish } = await store.get(['wish', 'partnerWish']);
 const wished = wishlist.merge(wish, partnerWish).length;
-if (wished) $('list').textContent = `İstek listesi (${wished})`;
+if (wished) $('list').textContent = `Wish list (${wished})`;
 
 $('duck').addEventListener('change', () => store.set({ duck: $('duck').checked }));
 for (const id of ['turn', 'turnUser', 'turnPass']) {
   $(id).addEventListener('change', () => {
     const value = $(id).value.trim();
     const bad = id === 'turn' && value && !value.split(/[\s,]+/).every((u) => /^turns?:[^\s/]+$/.test(u));
-    $(id).setCustomValidity(bad ? 'Adres turn: veya turns: ile başlamalı' : '');
+    $(id).setCustomValidity(bad ? 'The address must start with turn: or turns:' : '');
     if (bad) $(id).reportValidity();
     else store.set({ [id]: value });
   });

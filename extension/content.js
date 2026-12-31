@@ -1,4 +1,4 @@
-// Sayfadaki videoyu bulur, partnerinkiyle aynı anda tutar ve küçük kontrol çubuğunu çizer.
+// Finds the video on the page, keeps it in step with the partner's and draws the small control bar.
 (() => {
   if (globalThis.__moviewatch) return;
   globalThis.__moviewatch = true;
@@ -6,8 +6,8 @@
   const now = () => performance.now() / 1000;
   const shown = (selector) => [...document.querySelectorAll(selector)].some((e) => e.getClientRects().length);
 
-  // -------------------------------------------------------------- siteler
-  // key: iki tarafta aynı içerik mi açık, buna göre anlaşılır. null ise sayfada izlenecek bir şey yok.
+  // -------------------------------------------------------------- sites
+  // key: tells whether both sides have the same content open. null means there is nothing to watch on the page.
 
   const SITES = [
     {
@@ -38,7 +38,7 @@
   ];
   const site = SITES.find((s) => s.host.test(location.hostname));
 
-  // Fragman ve önizlemeleri ele: ekranın büyük bölümünü kaplayan, 4 dakikadan uzun video.
+  // Skip trailers and previews: a video longer than 4 minutes that covers a large part of the screen.
   function mainVideo() {
     const videos = [...document.querySelectorAll('video')];
     const inShadow = document.querySelector('disney-web-player')?.shadowRoot?.querySelector('video');
@@ -55,13 +55,13 @@
     return best;
   }
 
-  // -------------------------------------------------------------- durum
+  // -------------------------------------------------------------- state
 
   let port = null;
-  let wanted = false; // odadayız
+  let wanted = false; // we are in a room
   let duckOn = true;
   let room = null;
-  let isActive = false; // eşitlenen sekme bu mu
+  let isActive = false; // is this the synced tab
   let mediaSeq = 0;
 
   let video = null;
@@ -69,20 +69,20 @@
   let attachedAt = 0;
   let listeners = null;
 
-  let shared = null; // iki tarafın anlaştığı durum: {playing, time, rate, v, by, at}
-  let frozen = false; // biri beklerken ortak saat durur
-  let joinUntil = 0; // bu ana kadar partnerin durumunu bekle, kendi durumunu dayatma
-  let forced = ''; // "Yine de eşitle" denmiş içerik çifti
-  let ownSeek = null; // bizim yaptığımız sarma; kullanıcı sarması sanılmasın
+  let shared = null; // the state both sides agreed on: {playing, time, rate, v, by, at}
+  let frozen = false; // the shared clock stops while someone waits
+  let joinUntil = 0; // until then wait for the partner's state, don't impose our own
+  let forced = ''; // content pair the user chose to "Sync anyway"
+  let ownSeek = null; // a seek we made ourselves; must not be taken for the user's
   let busy = null; // null | 'ad' | 'buffer'
   let stallSince = 0;
   let adEndedAt = -10;
   let needsReconcile = false;
   let partnerBusy = null;
   let partnerBusyAt = 0;
-  let ignoreBusy = false; // kullanıcı beklemek istemedi
-  let waitUntil = 0; // öndeysek kısa süre bekle
-  let held = false; // videoyu biz beklettik
+  let ignoreBusy = false; // the user didn't want to wait
+  let waitUntil = 0; // if we're ahead, wait briefly
+  let held = false; // we are the ones holding the video
   let strikes = 0;
   let beatAt = 0;
 
@@ -92,7 +92,7 @@
   const synced = () => !!port && isActive && !!video && sameContent();
   const send = (m) => synced() && port.postMessage({ t: 'sync', m });
 
-  // -------------------------------------------------------------- ortak saat
+  // -------------------------------------------------------------- shared clock
 
   const projected = () =>
     shared.time + (shared.playing && !frozen ? (now() - shared.at) * shared.rate : 0);
@@ -141,12 +141,12 @@
   function play() {
     video.play()?.catch((err) => {
       if (err.name !== 'NotAllowedError') return;
-      toast('Eşitlenmek için sayfaya bir kez tıkla');
+      toast('Click the page once to sync');
       document.addEventListener('pointerup', () => video && shared && reconcile(), { once: true, capture: true });
     });
   }
 
-  // Videoyu ortak duruma getir.
+  // Bring the video to the shared state.
   function reconcile() {
     if (busy === 'ad') {
       needsReconcile = true;
@@ -162,7 +162,7 @@
     } else if (!held && video.paused) play();
   }
 
-  // -------------------------------------------------------------- kullanıcının yaptıkları
+  // -------------------------------------------------------------- what the user does
 
   let evalTimer;
 
@@ -181,7 +181,7 @@
   function evaluate() {
     if (!video || !shared || joinUntil || video.ended || busy === 'ad') return;
     if (held && !video.paused) {
-      // Beklerken oynat'a basıldı: partneri bekleme.
+      // Play was pressed while waiting: stop waiting for the partner.
       held = false;
       ignoreBusy = true;
       partnerBusy = null;
@@ -193,7 +193,7 @@
     if (playing !== shared.playing || moved || video.playbackRate !== shared.rate) publish();
   }
 
-  // -------------------------------------------------------------- partnerden gelenler
+  // -------------------------------------------------------------- what the partner sends
 
   const clock = (s) => {
     const h = Math.floor(s / 3600);
@@ -217,9 +217,9 @@
       at: now(),
     };
     reconcile();
-    if (joining || !before) toast('Partnerinle eşitlendin');
-    else if (before.playing !== shared.playing) toast(shared.playing ? 'Partnerin devam ettirdi' : 'Partnerin durdurdu');
-    else if (Math.abs(before.time - shared.time) > 1.2) toast(`Partnerin ${clock(shared.time)} noktasına geçti`);
+    if (joining || !before) toast('You’re in sync with your partner');
+    else if (before.playing !== shared.playing) toast(shared.playing ? 'Your partner resumed' : 'Your partner paused');
+    else if (Math.abs(before.time - shared.time) > 1.2) toast(`Your partner jumped to ${clock(shared.time)}`);
   }
 
   function setPartnerBusy(value) {
@@ -228,11 +228,11 @@
     partnerBusy = value;
     partnerBusyAt = now();
     if (value && shared?.playing) {
-      toast(value === 'ad' ? 'Partnerinde reklam var, bekliyoruz' : 'Partnerinin videosu yükleniyor, bekliyoruz');
+      toast(value === 'ad' ? 'Your partner has an ad, waiting' : 'Your partner’s video is loading, waiting');
     }
   }
 
-  // Öndeki taraf fark kadar bekler; böylece kimse sahne kaçırmaz.
+  // The side that is ahead waits out the difference, so nobody misses a scene.
   function correctDrift(m, lat) {
     const calm = m.moving && !video.paused && !busy && !held && !ownSeek && !video.seeking;
     const ahead = calm ? video.currentTime - (m.time + lat * shared.rate) : 0;
@@ -255,7 +255,7 @@
     }
     if (!synced()) return;
     if (m.t === 'join') {
-      // Yalnızca b sorar, a karar verir: videoyu daha önce açmış olanın durumu geçerli.
+      // Only b asks and a decides: whoever opened the video first sets the state.
       if (now() - attachedAt >= m.age) {
         joinUntil = 0;
         shared ??= snapshot(0);
@@ -289,7 +289,7 @@
     render();
   }
 
-  // -------------------------------------------------------------- videoyu izle
+  // -------------------------------------------------------------- watch the video
 
   function claimTab() {
     if (!port || !media) return;
@@ -340,7 +340,7 @@
     if (!shared) return;
     if (ownSeek && t - ownSeek.at > 10 && !video.seeking) ownSeek = null;
 
-    // Biz mi bekletiyoruz?
+    // Are we the ones holding things up?
     const stalled = shared.playing && !video.ended && (video.readyState < 3 || video.seeking);
     stallSince = stalled ? stallSince || t : 0;
     const nextBusy = site.ad?.() ? 'ad' : stallSince && t - stallSince > 0.6 ? 'buffer' : null;
@@ -351,7 +351,7 @@
     }
     if (needsReconcile && !busy && t - adEndedAt > 0.3) reconcile();
 
-    // Partneri mi bekliyoruz?
+    // Are we waiting for the partner?
     const patience = partnerBusy === 'ad' ? 240 : 30;
     const hold =
       synced() && shared.playing && busy !== 'ad' && ((partnerBusy && t - partnerBusyAt < patience) || t < waitUntil);
@@ -375,19 +375,19 @@
     }
   }
 
-  // -------------------------------------------------------------- partner konuşurken filmi kıs
+  // -------------------------------------------------------------- lower the film while the partner talks
 
-  let ducked = null; // {el, from: asıl ses, level: bizim ayarladığımız son ses}
+  let ducked = null; // {el, from: original volume, level: the last volume we set}
   let duckTimer;
 
   function duck(on) {
     if (on === !!ducked?.on) return;
     if (on) {
       if (!video || video.muted) return;
-      // Ses geri açılırken tekrar kısılırsa asıl düzeyi unutma.
+      // If it is lowered again while fading back up, remember the original level.
       if (ducked?.el !== video) ducked = { el: video, from: video.volume, level: video.volume };
     } else if (Math.abs(ducked.el.volume - ducked.level) > 0.02) {
-      // Bu arada kullanıcı sesi değiştirdi, onun ayarı kalsın.
+      // The user changed the volume in the meantime, keep their setting.
       clearInterval(duckTimer);
       ducked = null;
       return;
@@ -406,7 +406,7 @@
     }, 35);
   }
 
-  // -------------------------------------------------------------- kontrol çubuğu
+  // -------------------------------------------------------------- control bar
 
   const CHAT_ICON =
     '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.5h9a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h-1A1.5 1.5 0 0 1 2 9.5V4a1.5 1.5 0 0 1 1.5-1.5z"/></svg>';
@@ -419,7 +419,7 @@
       .wrap, .dock { position: absolute; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
       .wrap > *, .dock > * { pointer-events: auto; }
       .wrap { top: 16px; }
-      .dock { bottom: 92px; } /* oynatıcının tam ekran düğmesi altta açık kalsın */
+      .dock { bottom: 92px; } /* keeps the player's full screen button below it clear */
       .root { position: absolute; inset: 0;
         font: 500 14px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f3eaf4; }
       .bar, .note { background: #26102bf0; box-shadow: 0 6px 24px #0007; }
@@ -479,7 +479,7 @@
       <div class="bar">
         <span class="who"><i class="me"></i><i class="them"></i></span>
         <span class="status"></span>
-        <button class="mic talk-to" type="button" aria-label="Yazış" title="Yazış (Alt+Y)">${CHAT_ICON}<b class="count" hidden></b></button>
+        <button class="mic talk-to" type="button" aria-label="Chat" title="Chat (Alt+Y)">${CHAT_ICON}<b class="count" hidden></b></button>
         <button class="mic mute" type="button">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
             <rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/><path class="slash" d="M2 2l12 12"/>
@@ -489,21 +489,21 @@
       <div class="note toast" role="status" hidden></div>
       <div class="note differ" hidden>
         <p></p>
-        <div><a>Aynısını aç</a><button class="anyway" type="button">Yine de eşitle</button><button class="close" type="button">Kapat</button></div>
+        <div><a>Open the same</a><button class="anyway" type="button">Sync anyway</button><button class="close" type="button">Dismiss</button></div>
       </div>
     </div>
     <div class="dock">
-      <section class="chat" aria-label="Yazışma" hidden>
+      <section class="chat" aria-label="Chat" hidden>
         <header>
-          <span>Yazışma</span>
-          <button class="shrink" type="button" aria-label="Simge durumuna küçült" title="Küçült (Esc)"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 11h10"/></svg></button>
-          <button class="hide" type="button" aria-label="Yazışmayı kapat" title="Kapat"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button>
+          <span>Chat</span>
+          <button class="shrink" type="button" aria-label="Minimise" title="Minimise (Esc)"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 11h10"/></svg></button>
+          <button class="hide" type="button" aria-label="Close chat" title="Close"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button>
         </header>
         <div class="log" role="log"></div>
-        <footer><input maxlength="1000" autocomplete="off" aria-label="Mesaj"><button class="send" type="button">Gönder</button></footer>
+        <footer><input maxlength="1000" autocomplete="off" aria-label="Message"><button class="send" type="button">Send</button></footer>
       </section>
       <button class="preview" type="button" hidden></button>
-      <button class="bubble talk-to" type="button" aria-label="Yazışmayı aç" title="Yazışmayı aç (Alt+Y)" hidden>${CHAT_ICON}<b class="count" hidden></b></button>
+      <button class="bubble talk-to" type="button" aria-label="Open chat" title="Open chat (Alt+Y)" hidden>${CHAT_ICON}<b class="count" hidden></b></button>
     </div>
     </div>`;
   const $ = (s) => ui.querySelector(s);
@@ -535,10 +535,10 @@
   }
 
   const STATUS = {
-    opening: 'Bağlanıyor',
-    waiting: 'Partnerin bekleniyor',
-    full: 'Oda dolu',
-    offline: 'İnternet bağlantısı yok',
+    opening: 'Connecting',
+    waiting: 'Waiting for your partner',
+    full: 'Room is full',
+    offline: 'No internet connection',
   };
 
   function render() {
@@ -551,23 +551,23 @@
     $('.status').textContent = !linked
       ? STATUS[room.phase]
       : !room.partnerTalk
-        ? 'Partnerin sesi kapattı, yazışabilirsiniz'
+        ? 'Your partner turned voice off, you can chat'
         : room.partnerMuted
-          ? 'Partnerinin mikrofonu kapalı'
+          ? 'Your partner is muted'
           : synced()
-            ? 'Eşitlendi'
-            : 'Partnerin burada';
-    $('.chat input').placeholder = linked ? 'Mesaj yaz' : 'Partnerin gelince yazabilirsin';
+            ? 'In sync'
+            : 'Your partner is here';
+    $('.chat input').placeholder = linked ? 'Write a message' : 'You can write once your partner is here';
     $('.mute').hidden = !room.talk;
     $('.mute').classList.toggle('off', room.muted);
-    $('.mute').setAttribute('aria-label', room.muted ? 'Mikrofonu aç' : 'Mikrofonu kapat');
-    $('.mute').title = `${room.muted ? 'Mikrofonu aç' : 'Mikrofonu kapat'} (Alt+M)`;
+    $('.mute').setAttribute('aria-label', room.muted ? 'Unmute mic' : 'Mute mic');
+    $('.mute').title = `${room.muted ? 'Unmute mic' : 'Mute mic'} (Alt+M)`;
 
     const theirs = partner();
     const differs = !!theirs && !sameContent() && dismissed !== pair() && (isActive || !media);
     $('.differ').hidden = !differs;
     if (differs) {
-      $('.differ p').textContent = `Partnerin şunu açtı: ${theirs.title}`;
+      $('.differ p').textContent = `Your partner opened: ${theirs.title}`;
       $('.differ a').href = theirs.url;
       $('.anyway').hidden = !media;
     }
@@ -579,8 +579,8 @@
     dismissed = pair();
     render();
   });
-  // -------------------------------------------------------------- yazışma
-  // open: pencere açık, min: sağ altta simge, closed: gizli (üst çubuktan veya Alt+Y ile geri gelir)
+  // -------------------------------------------------------------- chat
+  // open: window is open, min: icon at the bottom right, closed: hidden (comes back from the top bar or with Alt+Y)
 
   let chatState = 'min';
   let unread = 0;
@@ -613,7 +613,7 @@
       if (!hadFocus) focusBefore = document.activeElement;
       chatInput.focus({ preventScroll: true });
     } else if (hadFocus) {
-      // Klavye tekrar oynatıcıya dönsün.
+      // Give the keyboard back to the player.
       ui.activeElement?.blur();
       if (focusBefore?.isConnected) focusBefore.focus({ preventScroll: true });
     }
@@ -632,7 +632,7 @@
     if (!log.children.length) {
       const p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = 'Henüz mesaj yok. Yazdıkların odadan çıkınca silinir.';
+      p.textContent = 'No messages yet. They are erased when you leave the room.';
       log.append(p);
     }
     log.scrollTop = log.scrollHeight;
@@ -650,7 +650,7 @@
     const text = chatInput.value.trim();
     if (!text) return;
     if (room?.phase !== 'linked') {
-      toast('Partnerin gelince yazabilirsin');
+      toast('You can write once your partner is here');
       return;
     }
     port.postMessage({ t: 'chat', text });
@@ -666,7 +666,7 @@
     chatInput.focus({ preventScroll: true });
   });
 
-  // Yazarken boşluk filmi durdurmasın, "f" tam ekranı değiştirmesin: tuşlar sayfaya hiç ulaşmaz.
+  // While typing, space must not pause the film and "f" must not toggle full screen: keys never reach the page.
   function onKey(e) {
     if (!wanted || !room) return;
     const down = e.type === 'keydown';
@@ -689,11 +689,11 @@
   }
   for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, onKey, true);
 
-  // Düğmeye basınca odak oynatıcıda kalsın; yoksa sonraki boşluk tuşu filmi değil düğmeyi çalıştırır.
+  // Keep focus on the player when a button is clicked; otherwise the next space triggers the button, not the film.
   ui.addEventListener('mousedown', (e) => {
     if (!e.target.closest('input, .log')) e.preventDefault();
   });
-  // Çubuğa ve yazışmaya tıklamak filmi durdurmasın.
+  // Clicking the bar or the chat must not pause the film.
   for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'wheel', 'contextmenu', 'input', 'paste']) {
     hostEl.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
   }
@@ -708,7 +708,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
   else mount();
 
-  // -------------------------------------------------------------- oda bağlantısı
+  // -------------------------------------------------------------- room connection
 
   function onRoom(msg) {
     const before = room;
@@ -716,9 +716,9 @@
     room = msg.room;
     isActive = msg.active;
     if (before?.phase === 'linked' && room.phase !== 'linked') {
-      toast('Partnerinin bağlantısı koptu');
+      toast('Your partner lost connection');
       partnerBusy = null;
-    } else if (before && before.phase !== 'linked' && room.phase === 'linked') toast('Partnerin geldi');
+    } else if (before && before.phase !== 'linked' && room.phase === 'linked') toast('Your partner joined');
     if (room.mediaSeq !== mediaSeq || (!wasSynced && synced())) {
       mediaSeq = room.mediaSeq;
       partnerBusy = null;
@@ -729,7 +729,7 @@
     render();
   }
 
-  // Partnerin istek listesine yeni film eklediyse söyle.
+  // Tell the user when the partner adds a film to the wish list.
   async function wishNews({ oldValue, newValue }) {
     if (!room || document.visibilityState !== 'visible') return;
     const { wish } = await chrome.storage.local.get('wish');
@@ -740,10 +740,10 @@
     const [f] = fresh;
     const text =
       fresh.length > 1
-        ? `Partnerin istek listesine ${fresh.length} film ekledi`
+        ? `Your partner added ${fresh.length} films to the wish list`
         : f.mine
-          ? `İkiniz de istiyorsunuz: ${f.title}`
-          : `Partnerin listeye ekledi: ${f.title}`;
+          ? `You both want: ${f.title}`
+          : `Your partner added: ${f.title}`;
     toast(text, () => chrome.runtime.sendMessage({ t: 'show-list' }));
   }
 
@@ -795,8 +795,8 @@
   }
   start();
 
-  // Başka sayfaya geçince Chrome bu sayfayı dondurup saklayabiliyor ve bağlantıyı kesiyor.
-  // Geri tuşuyla dönülünce sayfa yeni açılmış gibi baştan bağlanır; yoksa eski konumu partnere dayatırdı.
+  // When you move to another page Chrome may freeze and keep this one, which cuts the connection.
+  // On the back button the page reconnects as if freshly opened; otherwise it would impose its old position on the partner.
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) return;
     wanted = false;

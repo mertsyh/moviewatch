@@ -1,4 +1,4 @@
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 0/O ve 1/I karışmasın
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, they are easy to mix up
 const CODE_LENGTH = 10;
 
 export const makeCode = () =>
@@ -24,7 +24,7 @@ export async function openRoom() {
   await chrome.offscreen.createDocument({
     url: `offscreen.html?${q}`,
     reasons: ['USER_MEDIA', 'WEB_RTC'],
-    justification: 'Film izlerken partnerinle sesli görüşme',
+    justification: 'Voice chat with your partner while watching a film',
   });
   await chrome.storage.local.set({ active: true });
 }

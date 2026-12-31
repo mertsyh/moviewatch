@@ -1,5 +1,5 @@
-// Siteye gömülü YouTube oynatıcısı ve iki tarafı aynı anda tutan mantık.
-// Kurallar eklentideki content.js ile aynı: ortak durum {playing, time, rate, v, by}, büyük v kazanır.
+// The YouTube player embedded in the site and the logic that keeps both sides in step.
+// Same rules as content.js in the extension: shared state {playing, time, rate, v, by}, the higher v wins.
 
 const now = () => performance.now() / 1000;
 const PLAYING = 1;
@@ -16,7 +16,7 @@ function loadApi() {
     script.src = 'https://www.youtube.com/iframe_api';
     script.onerror = () => {
       api = null;
-      reject(new Error('YouTube yüklenemedi'));
+      reject(new Error('YouTube failed to load'));
     };
     document.head.append(script);
   });
@@ -54,13 +54,13 @@ export function createWatch({ room, toast, onOpen }) {
   let player = null;
   let ready = false;
   let id = null;
-  let pick = { v: 0, by: 'a' }; // hangi videonun açık olacağına en son kim karar verdi
+  let pick = { v: 0, by: 'a' }; // who last decided which video should be open
   let attachedAt = 0;
 
   let shared = null;
   let frozen = false;
   let joinUntil = 0;
-  let settleUntil = 0; // kendi verdiğimiz komut yerine oturana kadar kullanıcı hareketi arama
+  let settleUntil = 0; // don't look for user actions until our own command settles
   let odd = 0;
   let busy = null;
   let stallSince = 0;
@@ -82,7 +82,7 @@ export function createWatch({ room, toast, onOpen }) {
   const send = (m) => synced() && room.send({ t: 'sync', m });
 
   function announce() {
-    const title = (ready && attachedAt && player.getVideoData?.()?.title) || 'YouTube videosu';
+    const title = (ready && attachedAt && player.getVideoData?.()?.title) || 'YouTube video';
     const media = id && { key: keyOf(id), title, url: `https://www.youtube.com/watch?v=${id}`, pick };
     room.send({ t: 'media', media });
   }
@@ -103,13 +103,13 @@ export function createWatch({ room, toast, onOpen }) {
       if (ready) player.loadVideoById(id);
       return;
     }
-    player = {}; // yüklenirken ikinci kez kurma
+    player = {}; // don't set up a second time while loading
     let YT;
     try {
       YT = await loadApi();
     } catch {
       player = null;
-      toast('YouTube yüklenemedi, internetini kontrol edip tekrar dene');
+      toast('Couldn’t load YouTube, check your connection and try again');
       return close();
     }
     const first = id;
@@ -117,7 +117,7 @@ export function createWatch({ room, toast, onOpen }) {
       width: '100%',
       height: '100%',
       videoId: first,
-      playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 0, hl: 'tr' },
+      playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 0, hl: 'en' },
       events: {
         onReady() {
           ready = true;
@@ -126,7 +126,7 @@ export function createWatch({ room, toast, onOpen }) {
         },
         onError(e) {
           const blocked = e.data === 101 || e.data === 150;
-          toast(blocked ? 'Bu videonun sahibi başka sitelerde açılmasına izin vermemiş' : 'Bu video açılamadı');
+          toast(blocked ? 'The owner of this video doesn’t allow it on other sites' : 'Couldn’t open this video');
           close();
         },
       },
@@ -141,7 +141,7 @@ export function createWatch({ room, toast, onOpen }) {
     announce();
   }
 
-  // -------------------------------------------------------------- ortak saat
+  // -------------------------------------------------------------- shared clock
 
   const projected = () => shared.time + (shared.playing && !frozen ? (now() - shared.at) * shared.rate : 0);
 
@@ -152,7 +152,7 @@ export function createWatch({ room, toast, onOpen }) {
     frozen = on;
   }
 
-  // Oynatıcının durumu kullanıcının ne istediğini gösteriyor mu? Yüklenirken eski istek geçerli.
+  // Does the player's state show what the user wants? While loading, the previous wish still stands.
   function wants() {
     if (held) return shared.playing;
     const s = st();
@@ -192,7 +192,7 @@ export function createWatch({ room, toast, onOpen }) {
     } else if (!held) player.playVideo();
   }
 
-  // -------------------------------------------------------------- partnerden gelenler
+  // -------------------------------------------------------------- what the partner sends
 
   const newer = (m, than) => m.v > than.v || (m.v === than.v && m.by < than.by);
 
@@ -209,9 +209,9 @@ export function createWatch({ room, toast, onOpen }) {
       at: now(),
     };
     reconcile();
-    if (joining || !before) toast('Partnerinle eşitlendin');
-    else if (before.playing !== shared.playing) toast(shared.playing ? 'Partnerin devam ettirdi' : 'Partnerin durdurdu');
-    else if (Math.abs(before.time - shared.time) > 1.5) toast(`Partnerin ${clock(shared.time)} noktasına geçti`);
+    if (joining || !before) toast('You’re in sync with your partner');
+    else if (before.playing !== shared.playing) toast(shared.playing ? 'Your partner resumed' : 'Your partner paused');
+    else if (Math.abs(before.time - shared.time) > 1.5) toast(`Your partner jumped to ${clock(shared.time)}`);
   }
 
   function setPartnerBusy(value) {
@@ -220,11 +220,11 @@ export function createWatch({ room, toast, onOpen }) {
     partnerBusy = value;
     partnerBusyAt = now();
     if (value && shared?.playing) {
-      toast(value === 'ad' ? 'Partnerinde reklam var, bekliyoruz' : 'Partnerinin videosu yükleniyor, bekliyoruz');
+      toast(value === 'ad' ? 'Your partner has an ad, waiting' : 'Your partner’s video is loading, waiting');
     }
   }
 
-  // Öndeki taraf fark kadar bekler; böylece kimse sahne kaçırmaz.
+  // The side that is ahead waits out the difference, so nobody misses a scene.
   function correctDrift(m, lat) {
     const calm = m.moving && st() === PLAYING && !busy && !held && now() > settleUntil;
     const ahead = calm ? time() - (m.time + lat * shared.rate) : 0;
@@ -256,7 +256,7 @@ export function createWatch({ room, toast, onOpen }) {
     }
     if (!synced()) return;
     if (m.t === 'join') {
-      // Yalnızca b sorar, a karar verir: videoyu daha önce açmış olanın durumu geçerli.
+      // Only b asks and a decides: whoever opened the video first sets the state.
       if (now() - attachedAt >= m.age) lead();
       else send({ t: 'you-lead' });
     } else if (m.t === 'you-lead') lead();
@@ -280,9 +280,9 @@ export function createWatch({ room, toast, onOpen }) {
 
   function onMedia(media) {
     const theirs = media?.key.match(/^(?:m\.|music\.)?youtube\.com:([\w-]{11})$/)?.[1];
-    // Partner başka video seçtiyse biz de açarız. İkimiz aynı anda seçtiysek büyük v kazanır.
+    // If the partner picked another video, open it too. If both picked at once, the higher v wins.
     if (theirs && theirs !== id && (!id || !media.pick || newer(media.pick, pick))) {
-      toast('Partnerin bir video açtı');
+      toast('Your partner opened a video');
       load(theirs, media.pick || pick);
       return;
     }
@@ -290,7 +290,7 @@ export function createWatch({ room, toast, onOpen }) {
     join();
   }
 
-  // -------------------------------------------------------------- oynatıcıyı izle
+  // -------------------------------------------------------------- watch the player
 
   function tick() {
     if (!ready || !id) return;
@@ -309,7 +309,7 @@ export function createWatch({ room, toast, onOpen }) {
     shared ??= snapshot(0);
     const s = st();
 
-    // Biz mi bekletiyoruz?
+    // Are we the ones holding things up?
     const stalled = shared.playing && !held && (s === BUFFERING || s === UNSTARTED);
     stallSince = stalled ? stallSince || t : 0;
     const nextBusy = stallSince && t - stallSince > 0.6 ? 'buffer' : null;
@@ -318,7 +318,7 @@ export function createWatch({ room, toast, onOpen }) {
       send(message('beat'));
     }
 
-    // Partneri mi bekliyoruz?
+    // Are we waiting for the partner?
     const patience = partnerBusy === 'ad' ? 240 : 30;
     const hold = synced() && shared.playing && ((partnerBusy && t - partnerBusyAt < patience) || t < waitUntil);
     if (hold && !held) {
@@ -332,7 +332,7 @@ export function createWatch({ room, toast, onOpen }) {
     }
     freeze(!!busy || held);
 
-    // Kullanıcı bir şey yaptı mı? Komutumuz oturduktan sonra üç kez üst üste farklıysa evet.
+    // Did the user do something? Yes, if it differs three times in a row after our command has settled.
     const rate = player.getPlaybackRate() || 1;
     const off =
       wants() !== shared.playing || Math.abs(time() - projected()) > 1.5 || Math.abs(rate - shared.rate) > 0.01;
@@ -340,7 +340,7 @@ export function createWatch({ room, toast, onOpen }) {
       if (!off && s !== BUFFERING && s !== UNSTARTED) settleUntil = 0;
       odd = 0;
     } else if (held && s === PLAYING && t - heldAt > 1) {
-      // Beklerken oynat'a basıldı: partneri bekleme.
+      // Play was pressed while waiting: stop waiting for the partner.
       held = false;
       ignoreBusy = true;
       partnerBusy = null;
@@ -364,7 +364,7 @@ export function createWatch({ room, toast, onOpen }) {
     }
   }
 
-  // -------------------------------------------------------------- partner konuşurken videoyu kıs
+  // -------------------------------------------------------------- lower the video while the partner talks
 
   let ducked = null;
   function duck(on) {
@@ -374,7 +374,7 @@ export function createWatch({ room, toast, onOpen }) {
       ducked = { from, to: Math.round(from * 0.35) };
       player.setVolume(ducked.to);
     } else {
-      // Bu arada kullanıcı sesi değiştirdiyse onun ayarı kalsın.
+      // If the user changed the volume in the meantime, keep their setting.
       if (Math.abs(player.getVolume() - ducked.to) <= 1) player.setVolume(ducked.from);
       ducked = null;
     }

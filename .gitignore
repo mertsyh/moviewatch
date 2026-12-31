@@ -1,15 +1,15 @@
-# Dağıtım paketi: extension/ klasöründen üretilir
+# Release package, built from extension/
 *.zip
 KURULUM.txt
 
-# İşletim sistemi ve editör
+# Operating system and editor
 .DS_Store
 Thumbs.db
 desktop.ini
 .vscode/
 .idea/
 
-# Yerel
+# Local
 node_modules/
 *.log
 .env*

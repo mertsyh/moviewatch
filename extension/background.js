@@ -1,4 +1,4 @@
-// Oda offscreen.html içinde yaşar; burası kurulum, rozet, kısayol ve istek listesi işlerini yapar.
+// The room lives in offscreen.html; this file handles setup, the badge, the shortcut and the wish list.
 
 importScripts('wishlist.js');
 
@@ -7,7 +7,7 @@ chrome.runtime.onStartup.addListener(() => chrome.storage.local.set({ active: fa
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.set({ active: false });
   await inTurn(moveOldPicks);
-  // Kurulumdan önce açılmış sekmeler yenilenmeden de çalışsın.
+  // Tabs opened before the install should work without a reload.
   for (const cs of chrome.runtime.getManifest().content_scripts) {
     for (const tab of await chrome.tabs.query({ url: cs.matches })) {
       chrome.scripting
@@ -30,15 +30,15 @@ function setBadge(name) {
   chrome.action.setBadgeBackgroundColor({ color });
 }
 
-// ---------------------------------------------------------------- istek listesi
-// Listeyi yalnızca burası yazar; işler sıraya girer ki iki sekmeden aynı anda eklenen film kaybolmasın.
+// ---------------------------------------------------------------- wish list
+// Only this file writes the list; jobs are queued so films added from two tabs at once don't get lost.
 
 let queue = Promise.resolve();
 const inTurn = (job) => (queue = queue.then(job).catch((err) => console.error(err)));
 
 const allowedHosts = chrome.runtime.getManifest().host_permissions.map((p) => p.match(/\/\/(?:\*\.)?([^/]+)/)[1]);
 
-// Partnerden ya da sayfadan gelen film: adres yalnızca desteklenen sitelere gidebilir.
+// A film from the partner or the page: its address may only point to supported sites.
 function cleanFilm(f) {
   const title = typeof f?.title === 'string' ? f.title.replace(/\s+/g, ' ').trim().slice(0, 150) : '';
   if (!title) return null;
@@ -64,14 +64,14 @@ async function editWish({ op, id, film }) {
     id = wishlist.idOf(f);
     f.at = Math.max(Date.now(), (wish.gone[id] || 0) + 1, (theirs.gone[id] || 0) + 1);
     wish.items[id] = f;
-  } else if (op === 'drop') delete wish.items[id]; // ben istemiyorum, partnerimin isteği kalır
+  } else if (op === 'drop') delete wish.items[id]; // I don't want it, my partner's wish stays
   else if (op === 'remove') wish.gone[id] = Math.max(Date.now(), wish.items[id]?.at || 0, theirs.items[id]?.at || 0);
   else if (op === 'restore') delete wish.gone[id];
   await chrome.storage.local.set({ wish });
   chrome.runtime.sendMessage({ t: 'wish-out' }).catch(() => {});
 }
 
-// rows: filmler ve [kimlik, çıkarılma anı] çiftleri
+// rows: films and [id, removed at] pairs
 async function savePartnerWish(rows) {
   const partnerWish = wishlist.empty();
   for (const row of Array.isArray(rows) ? rows.slice(0, 5000) : []) {
@@ -85,7 +85,7 @@ async function savePartnerWish(rows) {
   await chrome.storage.local.set({ partnerWish });
 }
 
-// 1.2 sürümündeki kartlarda "İzlerim" denenler listeye taşınır.
+// Films marked "I'd watch" on the 1.2 cards move to the list.
 async function moveOldPicks() {
   const { picks, wish = wishlist.empty() } = await chrome.storage.local.get(['picks', 'wish']);
   if (!picks) return;
@@ -113,7 +113,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   else if (msg?.t === 'show-list') openListPage();
   else if (msg?.t === 'wish') {
     inTurn(() => editWish(msg)).then(reply);
-    return true; // cevap sonra gelecek
+    return true; // the reply comes later
   } else if (msg?.t === 'wish-get') {
     inTurn(() => chrome.storage.local.get('wish')).then((s) => reply(s?.wish || wishlist.empty()));
     return true;

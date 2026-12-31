@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moviewatch</title>
-<meta name="description" content="Aynı filmi izlerken konuşun ve yazışın.">
-<meta property="og:title" content="Birlikte izleyelim">
-<meta property="og:description" content="Linke gir, aynı filmi izlerken konuşalım ve yazışalım.">
+<meta name="description" content="Talk and chat while watching the same film.">
+<meta property="og:title" content="Let’s watch together">
+<meta property="og:description" content="Open the link and let’s talk and chat while watching the same film.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#26102b">
 <link rel="icon" href="icons/32.png" sizes="32x32">
@@ -21,27 +21,27 @@
       <h1 id="headline"></h1>
       <p id="detail"></p>
 
-      <button class="invite primary" id="inviteBig" type="button">Davet linkini kopyala</button>
+      <button class="invite primary" id="inviteBig" type="button">Copy invite link</button>
 
       <form id="entry">
-        <label for="code">Oda kodu</label>
+        <label for="code">Room code</label>
         <input id="code" autocomplete="off" spellcheck="false" maxlength="14">
         <p id="codeHint" role="alert"></p>
-        <label class="check"><input id="talk" type="checkbox"> Sesli konuşma <small>Kapatırsan yalnızca yazışırsınız.</small></label>
-        <button class="primary">Odaya gir</button>
+        <label class="check"><input id="talk" type="checkbox"> Voice chat <small>Turn it off to only write to each other.</small></label>
+        <button class="primary">Enter room</button>
       </form>
 
       <div id="chooser">
         <a id="theirs" target="_blank" rel="noopener noreferrer" hidden></a>
         <form id="open">
-          <label for="link">YouTube videosu</label>
-          <div class="row"><input id="link" placeholder="Linki yapıştır" autocomplete="off" spellcheck="false"><button class="primary">İkimizde de aç</button></div>
+          <label for="link">YouTube video</label>
+          <div class="row"><input id="link" placeholder="Paste the link" autocomplete="off" spellcheck="false"><button class="primary">Open for both</button></div>
           <p id="linkHint" role="alert"></p>
         </form>
         <div class="elsewhere">
-          <h2>Netflix, Prime veya başka bir yer</h2>
-          <p id="floatHint">Küçük pencere filmin üstünde durur. Filmi ikiniz de kendi hesabınızda açın, “Birlikte başlat”a basın, sayı bitince oynatın.</p>
-          <button id="floatBig" type="button">Küçük pencereyi aç</button>
+          <h2>Netflix, Prime or anywhere else</h2>
+          <p id="floatHint">The small window floats over the film. Open the film on your own accounts, press “Start together” and hit play when the count ends.</p>
+          <button id="floatBig" type="button">Open small window</button>
         </div>
       </div>
     </div>
@@ -51,39 +51,39 @@
   <div class="seats">
     <section class="seat me" id="me">
       <svg viewBox="0 0 120 84" aria-hidden="true"><path class="head" d="M60 6c13 0 21 10 21 23 0 9-4 16-9 20v14H48V49c-5-4-9-11-9-20C39 16 47 6 60 6z"/><path class="chair" d="M22 84V58c0-8 6-14 14-14h48c8 0 14 6 14 14v26z"/><path class="arm" d="M6 84V68a7 7 0 0 1 14 0v16zM100 84V68a7 7 0 0 1 14 0v16z"/></svg>
-      <h2>Sen</h2>
+      <h2>You</h2>
       <button id="mic" type="button"></button>
     </section>
     <section class="seat them" id="them">
       <svg viewBox="0 0 120 84" aria-hidden="true"><path class="head" d="M60 4c17 0 25 12 25 28 0 12-2 24-4 31H39c-2-7-4-19-4-31C35 16 43 4 60 4z"/><path class="chair" d="M22 84V58c0-8 6-14 14-14h48c8 0 14 6 14 14v26z"/><path class="arm" d="M6 84V68a7 7 0 0 1 14 0v16zM100 84V68a7 7 0 0 1 14 0v16z"/></svg>
-      <h2>Partnerin</h2>
-      <input id="voice" type="range" min="0" max="100" aria-label="Partnerinin ses düzeyi">
+      <h2>Partner</h2>
+      <input id="voice" type="range" min="0" max="100" aria-label="Your partner’s volume">
     </section>
     <nav>
-      <button class="invite" id="inviteNav" type="button">Davet linkini kopyala</button>
+      <button class="invite" id="inviteNav" type="button">Copy invite link</button>
       <button id="talkToggle" type="button"></button>
-      <button id="change" type="button" hidden>Başka video aç</button>
-      <button id="full" type="button" hidden>Tam ekran</button>
-      <button id="leave" type="button">Odadan çık</button>
+      <button id="change" type="button" hidden>Open another video</button>
+      <button id="full" type="button" hidden>Full screen</button>
+      <button id="leave" type="button">Leave room</button>
     </nav>
   </div>
 
   <div id="dock">
-    <section id="panel" aria-label="Yazışma">
+    <section id="panel" aria-label="Chat">
       <header>
         <span class="who" aria-hidden="true"><i class="me"></i><i class="them"></i></span>
         <span id="status" role="status"></span>
         <button id="micSmall" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/><path class="slash" d="M2 2l12 12"/></svg></button>
-        <button id="float" type="button" aria-label="Küçük pencere olarak ayır" title="Filmin üstünde duran küçük pencere"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3H3v10h10V9M9.5 2.5h4v4M13.5 2.5L8 8"/></svg></button>
+        <button id="float" type="button" aria-label="Detach as a small window" title="Small window that floats over the film"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3H3v10h10V9M9.5 2.5h4v4M13.5 2.5L8 8"/></svg></button>
         <button id="shrink" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="minus" d="M3 12h10"/><path class="plus" d="M3.5 9.5L8 5l4.5 4.5"/></svg></button>
       </header>
-      <div id="log" role="log"><p class="empty">Henüz mesaj yok. Yazdıkların odadan çıkınca silinir.</p></div>
-      <button id="countStart" type="button">Birlikte başlat: 3, 2, 1</button>
-      <footer><input id="message" maxlength="1000" autocomplete="off" aria-label="Mesaj"><button id="send" class="primary" type="button">Gönder</button></footer>
+      <div id="log" role="log"><p class="empty">No messages yet. They are erased when you leave the room.</p></div>
+      <button id="countStart" type="button">Start together: 3, 2, 1</button>
+      <footer><input id="message" maxlength="1000" autocomplete="off" aria-label="Message"><button id="send" class="primary" type="button">Send</button></footer>
       <div id="count" aria-live="assertive" hidden></div>
     </section>
     <button id="preview" type="button" hidden></button>
-    <button id="bubble" type="button" aria-label="Yazışmayı aç" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9A1.5 1.5 0 0 1 14 4v5.5a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h-1A1.5 1.5 0 0 1 2 9.5V4a1.5 1.5 0 0 1 1.5-1.5z"/></svg><b id="unread" hidden></b></button>
+    <button id="bubble" type="button" aria-label="Open chat" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9A1.5 1.5 0 0 1 14 4v5.5a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h-1A1.5 1.5 0 0 1 2 9.5V4a1.5 1.5 0 0 1 1.5-1.5z"/></svg><b id="unread" hidden></b></button>
   </div>
   <div id="toast" role="status" hidden></div>
 </main>

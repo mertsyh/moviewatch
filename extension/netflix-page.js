@@ -1,5 +1,5 @@
-// Netflix, video.currentTime doğrudan değiştirilince M7375 hatası verir.
-// Bu dosya sayfanın kendi dünyasında çalışır ve sarmayı Netflix oynatıcısına yaptırır.
+// Netflix throws error M7375 when video.currentTime is changed directly.
+// This file runs in the page's own world and has the Netflix player do the seeking.
 (() => {
   if (window.__moviewatchNetflix) return;
   window.__moviewatchNetflix = true;

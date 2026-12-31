@@ -7,7 +7,7 @@
 #add button { background: var(--light); color: var(--hall); font-weight: 700; }
 
 .wish main h2 { display: flex; align-items: center; gap: 10px; margin: 40px 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-/* Kim istiyor: salondaki iki koltuğun başları */
+/* Who wants it: the heads from the two seats in the hall */
 .who { display: flex; gap: 4px; }
 .who i { width: 14px; height: 15px; border-radius: 7px 7px 4px 4px; background: var(--me); }
 .who .them { background: var(--them); }

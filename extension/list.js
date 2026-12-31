@@ -1,4 +1,4 @@
-// İstek listesi sayfası. Depoyu yalnızca okur; değişiklikleri background.js yapar.
+// The wish list page. It only reads the storage; background.js makes the changes.
 const { merge, placeOf } = globalThis.wishlist;
 const $ = (id) => document.getElementById(id);
 const store = chrome.storage.local;
@@ -15,7 +15,7 @@ const act = (text, onclick, className = '') => el('button', { type: 'button', te
 function tile(f) {
   const where = placeOf(f.url);
   const q = encodeURIComponent(f.title);
-  const href = f.url || `https://www.google.com/search?q=${q}%20film%20nereden%20izlenir`;
+  const href = f.url || `https://www.google.com/search?q=${q}%20movie%20where%20to%20watch`;
   const shot = el('a', { className: 'shot', href, target: '_blank', rel: 'noreferrer', tabIndex: -1, ariaHidden: 'true' });
   shot.dataset.title = f.title;
   if (f.image) {
@@ -30,17 +30,17 @@ function tile(f) {
   } else shot.classList.add('bare');
 
   const acts = el('div', { className: 'acts' });
-  if (!f.mine) acts.append(act('Ben de isterim', () => edit('add', { film: f }), 'want'));
-  acts.append(link(where ? `${where} aç` : 'Nerede izlenir?', href));
-  if (!f.id.startsWith('yt:')) acts.append(link('Fragman', `https://www.youtube.com/results?search_query=${q}%20fragman`));
-  acts.append(act('Çıkar', () => remove(f), 'out'));
+  if (!f.mine) acts.append(act('I want it too', () => edit('add', { film: f }), 'want'));
+  acts.append(link(where ? `Open on ${where}` : 'Where to watch', href));
+  if (!f.id.startsWith('yt:')) acts.append(link('Trailer', `https://www.youtube.com/results?search_query=${q}%20trailer`));
+  acts.append(act('Remove', () => remove(f), 'out'));
   return el('li', {}, shot, el('strong', { textContent: f.title }), acts);
 }
 
 const GROUPS = [
-  ['İkiniz de istiyorsunuz', 'me them', (f) => f.mine && f.theirs],
-  ['Partnerin istiyor', 'them', (f) => !f.mine],
-  ['Sen istiyorsun', 'me', (f) => !f.theirs],
+  ['You both want', 'me them', (f) => f.mine && f.theirs],
+  ['Your partner wants', 'them', (f) => !f.mine],
+  ['You want', 'me', (f) => !f.theirs],
 ];
 
 function draw(films) {
@@ -60,7 +60,7 @@ async function refresh() {
   draw(merge(wish, partnerWish));
 }
 
-// ---------------------------------------------------------------- çıkar, geri al, ekle
+// ---------------------------------------------------------------- remove, undo, add
 
 let undoTimer;
 let removed = null;
@@ -68,7 +68,7 @@ let removed = null;
 async function remove(f) {
   await edit('remove', { id: f.id });
   removed = f.id;
-  $('undo').firstElementChild.textContent = `“${f.title}” ${f.theirs ? 'ikinizin listesinden de' : 'listeden'} çıkarıldı`;
+  $('undo').firstElementChild.textContent = `“${f.title}” removed from ${f.theirs ? 'both your lists' : 'your list'}`;
   $('undo').hidden = false;
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => ($('undo').hidden = true), 9000);
@@ -93,8 +93,8 @@ $('button').addEventListener('change', () => store.set({ wishButton: $('button')
 function showPartner(phase) {
   $('partner').textContent =
     phase === 'linked'
-      ? 'Partnerin odada, eklediklerinizi anında görürsünüz.'
-      : 'Listen burada kalır. Partnerinin ekledikleri odada buluşunca güncellenir.';
+      ? 'Your partner is in the room, you see each other’s additions right away.'
+      : 'Your list stays here. Your partner’s additions update when you meet in a room.';
 }
 
 let port = null;

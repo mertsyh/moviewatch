@@ -1,11 +1,11 @@
-// İki kişi arasındaki bağlantı, ses ve mesajlar. Eklentideki offscreen.js ile aynı dili konuşur:
-// biri eklentide, diğeri sitede olabilir. Mesaj biçimini değiştirirsen ikisini birden değiştir.
+// The connection, voice and messages between two people. Speaks the same language as offscreen.js in the extension:
+// one side can use the extension and the other the site. If you change the message format, change both.
 //
-// Aynı koda giren iki kişi "a" ve "b" yerlerinden birini alır; b her zaman a'yı arar.
+// Two people entering the same code each take one of the places "a" and "b"; b always calls a.
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-// Ağlarınız doğrudan bağlanamıyorsa buraya bir TURN sunucusu ekle:
-// ICE.push({ urls: 'turn:ornek.com:3478', username: '...', credential: '...' });
+// If your networks can't connect directly, add a TURN server here:
+// ICE.push({ urls: 'turn:example.com:3478', username: '...', credential: '...' });
 
 const DIAL_TIMEOUT = 20000;
 const SITES = ['youtube.com', 'netflix.com', 'primevideo.com', 'amazon.com', 'amazon.com.tr', 'disneyplus.com',
@@ -14,7 +14,7 @@ const SITES = ['youtube.com', 'netflix.com', 'primevideo.com', 'amazon.com', 'am
 const now = () => performance.now();
 const other = (slot) => (slot === 'a' ? 'b' : 'a');
 
-// Partnerden gelen adres tıklanabilir oluyor; yalnızca bilinen sitelere izin ver.
+// The partner's address becomes clickable, so allow known sites only.
 function cleanMedia(m) {
   if (!m || typeof m !== 'object') return null;
   let url;
@@ -33,7 +33,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
   const state = {
     phase: 'opening', // opening | waiting | linked | full | offline
     slot: null,
-    talk, // sesli konuşma açık mı
+    talk, // is voice on
     mic: 'off', // ok | missing | off
     muted: false,
     voice,
@@ -57,7 +57,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
   let callAt = 0;
   let claimAt = 0;
   let reconnectAt = 0;
-  let askedAt = 0; // buluşma sunucusuna son başvuru
+  let askedAt = 0; // last request to the meeting server
   let fullCount = 0;
   let lastSeen = 0;
   let rtt = 0;
@@ -68,7 +68,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
     on.change(state);
   }
 
-  // -------------------------------------------------------------- mikrofon
+  // -------------------------------------------------------------- microphone
 
   let micStream = null;
   let micMeter = null;
@@ -78,7 +78,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
   function meter(stream) {
     const source = audio.createMediaStreamSource(stream);
     const analyser = audio.createAnalyser();
-    analyser.fftSize = 8192; // yaklaşık 170 ms; 100 ms'de bir bakıldığı için arada ses kaçmaz
+    analyser.fftSize = 8192; // about 170 ms; checked every 100 ms, so no sound slips through
     source.connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
     let loudUntil = 0;
@@ -104,7 +104,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
       if (turn !== micTurn || closed) return stream?.getTracks().forEach((t) => t.stop());
     }
     const mic = stream ? 'ok' : state.talk ? 'missing' : 'off';
-    // Mikrofon yoksa sessiz bir hat gönder ki bağlantı kurulsun ve partner duyulabilsin.
+    // Without a microphone, send a silent track so the call connects and the partner can be heard.
     stream ??= audio.createMediaStreamDestination().stream;
     const previous = micStream;
     micStream = stream;
@@ -123,11 +123,11 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
   let deviceTimer;
   const onDevices = () => {
     clearTimeout(deviceTimer);
-    deviceTimer = setTimeout(openMic, 800); // kulaklık takılıp çıkarılınca yeni mikrofona geç
+    deviceTimer = setTimeout(openMic, 800); // switch to the new microphone when headphones are plugged in or out
   };
   navigator.mediaDevices?.addEventListener('devicechange', onDevices);
 
-  // -------------------------------------------------------------- bağlantı
+  // -------------------------------------------------------------- connection
 
   function claim(slot) {
     peer?.destroy();
@@ -155,7 +155,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
       if (err.type === 'unavailable-id') {
         if (conn) return;
         if (slot === 'a') return claim('b');
-        // İki yer de dolu: ya oda dolu ya da eski bağlantımız sunucudan henüz düşmedi.
+        // Both places are taken: either the room is full or the server hasn't dropped our old connection yet.
         claimAt = now() + 3000;
         if (++fullCount >= 4) set({ phase: 'full' });
       } else if (err.type === 'peer-unavailable') {
@@ -170,7 +170,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
 
   function dial() {
     if (dialing) {
-      // Partner odada ama arama açılmadı: ağlar birbirine ulaşamıyor.
+      // The partner is in the room but the call didn't open: the networks can't reach each other.
       dialing.close();
       set({ failedDials: state.failedDials + 1 });
     }
@@ -257,7 +257,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
     else if (msg.t === 'chat' && typeof msg.text === 'string') on.chat(msg.text.trim().slice(0, 1000));
   }
 
-  // -------------------------------------------------------------- saat (worker arka planda yavaşlamaz)
+  // -------------------------------------------------------------- clock (a worker isn't throttled in the background)
 
   let ticks = 0;
   const ticker = new Worker('ticker.js');
@@ -277,7 +277,7 @@ export function createRoom({ code, talk, voice, voiceEl, on }) {
       if (t > claimAt) claim('a');
     } else if (peer?.open && state.slot === 'b' && t > dialAt) dial();
     else if (peer && !peer.open && !peer.disconnected && t - askedAt > 10000) {
-      set({ phase: 'offline' }); // sunucu ne kabul etti ne reddetti; baştan dene
+      set({ phase: 'offline' }); // the server neither accepted nor refused; start over
       claim('a');
     }
     if (peer?.disconnected && !peer.destroyed && t > reconnectAt) {

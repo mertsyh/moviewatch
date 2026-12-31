@@ -1,16 +1,16 @@
-// Film sayfalarında, üzerine gelinen afişin köşesine "+" koyar. Odada olmasan da çalışır.
+// Puts a "+" on the corner of the poster under the cursor on film pages. Works outside a room too.
 (() => {
   if (globalThis.__moviewatchWish) return;
   globalThis.__moviewatchWish = true;
-  document.querySelector('moviewatch-wish')?.remove(); // eklenti yenilendiyse eskisinden kalan
+  document.querySelector('moviewatch-wish')?.remove(); // left over from the old copy if the extension was reloaded
 
-  // link: bir adresin hangi filme gittiği. named: bağlantısı olmayan afişi adından tanı.
+  // link: which film an address leads to. named: recognise posters without a link by their name.
   const SITES = [
     { host: /(^|\.)youtube\.com$/, youtube: true },
     {
       host: /(^|\.)netflix\.com$/,
       link: /\/title\/(\d+)|[?&]jbv=(\d+)|\/watch\/(\d+)/,
-      // Üzerine gelince açılan pencerede bölüm bağlantıları da var; kart tek film sayılır.
+      // The window that opens on hover also has episode links; the card counts as one film.
       card: '.previewModal--wrapper.mini-modal, .title-card-container, .titleCard--container',
       url: (id) => `https://www.netflix.com/title/${id}`,
       search: (title) => `https://www.netflix.com/search?q=${encodeURIComponent(title)}`,
@@ -27,13 +27,13 @@
   ];
   const site = SITES.find((s) => s.host.test(location.hostname));
 
-  // -------------------------------------------------------------- afişi oku
+  // -------------------------------------------------------------- read the poster
 
   const contains = (r, x, y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   const linkId = (href) => href?.match(site.link)?.slice(1).find(Boolean);
   const linksIn = (el) => (el.matches('a[href]') ? [el] : []).concat([...el.querySelectorAll('a[href]')]);
 
-  // Yaş sınırı, logo gibi küçük resimlerin adları film adı değildir.
+  // Names of small images such as age ratings and logos are not film titles.
   const isTitle = (t) => !!t && t.length < 150 && !/^(true|\d{1,2}\s?\+)$|\blogo/i.test(t);
 
   function clean(text) {
@@ -42,7 +42,7 @@
     return t.replace(/ detayları$/, '');
   }
 
-  // Bir kartın içindeki afişler, büyükten küçüğe.
+  // The posters inside a card, largest first.
   function pictures(el) {
     const list = [];
     for (const n of [el, ...[...el.querySelectorAll('*')].slice(0, 150)]) {
@@ -76,12 +76,12 @@
     if (id && site.url) return site.url(id);
     if (!a) return site.search?.(title) || '';
     const u = new URL(a.href);
-    // Prime adresin sonuna izleme bilgisi ekliyor; film kimliğinden sonrası atılır.
+    // Prime appends tracking data to the address; everything after the film id is dropped.
     const path = id && u.pathname.includes(id) ? u.pathname.slice(0, u.pathname.indexOf(id) + id.length) : u.pathname;
     return u.origin + (/primevideo|amazon/.test(u.hostname) ? path : u.pathname);
   }
 
-  // İmlecin altındaki öğeden yukarı çık; içinde tek film olan en geniş kutu, o filmin kartıdır.
+  // Walk up from the element under the cursor; the widest box holding a single film is that film's card.
   function cardAt(el, x, y) {
     let found = null;
     const own = site.card && el.closest(site.card);
@@ -118,17 +118,17 @@
     const small = box.width < 900 && box.height < 640;
     if (!pic && !small) return null;
     if (!found.a) {
-      // Bağlantısız kart: gerçekten afiş boyunda bir resmin üstünde olmalı.
+      // A card without a link: the cursor must be on an image that is really poster-sized.
       if (!pic || pic.r.height < 90) return null;
       const around = el.closest('a[href]');
       if (around && new URL(around.href).hostname === location.hostname) found.a = around;
     }
-    const main = pic || film.pics[0]; // imleç, açılan kartın yazı kısmında da olabilir
+    const main = pic || film.pics[0]; // the cursor may also be on the text part of an opened card
     const spot = (main && corner(main.r, found.el, y)) || corner(box, found.el, y) || { left: x, top: y - 52 };
     return { title: film.title, image: film.image, url: urlOf(found.a, film.title), el: found.el, ...spot };
   }
 
-  // Afişin sol kenarında, yukarıdan aşağı ilk görünen yer. Köşe üst menünün altında ya da kırpılmış olabilir.
+  // The first visible spot down the poster's left edge. The corner may be under the top menu or cropped.
   function corner(r, el, y) {
     const left = Math.max(r.left, 0);
     for (let top = Math.max(r.top, 0); top < y; top += 16) {
@@ -138,7 +138,7 @@
     return null;
   }
 
-  // Filmin kendi sayfası: afiş yerine sayfanın üst bölümü.
+  // The film's own page: the top part of the page instead of a poster.
   function pageFilm(y) {
     if (!site.link || !linkId(location.href) || scrollY > 250 || y > innerHeight * 0.75) return null;
     const playing = [...document.querySelectorAll('video')].some((v) => v.duration > 240 && v.getBoundingClientRect().width > innerWidth * 0.6);
@@ -155,7 +155,7 @@
   }
 
   function youtubeAt(el) {
-    // Üzerinde durunca oynayan önizleme, bağlantısı sıfır yükseklikte olan ayrı bir kutu.
+    // The preview that plays on hover is a separate box whose link has zero height.
     const thumb = el.closest('ytd-video-preview, ytd-thumbnail, yt-thumbnail-view-model') || el.closest('a[href*="/watch?v="]');
     if (!thumb) return null;
     const a = [thumb, thumb.closest('a[href*="/watch?v="]'), ...thumb.querySelectorAll('a[href*="/watch?v="]')].find((n) => n?.href);
@@ -182,12 +182,12 @@
   function filmAt(x, y) {
     const el = document.elementFromPoint(x, y);
     if (!el || document.fullscreenElement || site.watching?.()) return null;
-    if (el === host) return current; // imleç bizim düğmede
+    if (el === host) return current; // the cursor is on our button
     if (site.youtube) return youtubeAt(el);
     return cardAt(el, x, y) || pageFilm(y);
   }
 
-  // -------------------------------------------------------------- düğme
+  // -------------------------------------------------------------- button
 
   const host = document.createElement('moviewatch-wish');
   host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:2147483646;pointer-events:none';
@@ -215,7 +215,7 @@
   const button = ui.querySelector('button');
   const label = ui.querySelector('span');
 
-  let films = new Map(); // ortak liste
+  let films = new Map(); // the shared list
   let enabled = true;
   let current = null;
 
@@ -225,15 +225,15 @@
     button.className = `${f?.mine ? 'mine' : ''} ${f?.theirs ? 'theirs' : ''}`;
     label.textContent = f?.mine
       ? f.theirs
-        ? 'İkiniz de istiyorsunuz'
-        : 'Listende, çıkarmak için tıkla'
+        ? 'You both want this'
+        : 'On your list, click to remove'
       : f?.theirs
-        ? 'Partnerin istiyor, sen de ekle'
-        : 'İstek listesine ekle';
+        ? 'Your partner wants this, add it too'
+        : 'Add to wish list';
     button.setAttribute('aria-label', `${current.title}: ${label.textContent}`);
   }
 
-  // Kart büyürken düğme, imleç ona giderken kaçmasın: hâlâ kartın üstündeyse yerinde kalır.
+  // Don't let the button run from the cursor while the card grows: it stays put if it is still over the card.
   function stillOn(film) {
     if (!current || !film.el || wishlist.idOf(film) !== wishlist.idOf(current)) return false;
     const r = button.getBoundingClientRect();
@@ -243,7 +243,7 @@
 
   function show(film) {
     const stay = stillOn(film);
-    // Açılan pencerede dizinin değil bölümün adresi olabiliyor; ilk karttaki adres doğrusu.
+    // The opened window may carry the episode's address instead of the show's; the one from the first card is right.
     if (current && wishlist.idOf(film) === wishlist.idOf(current)) film.url = current.url || film.url;
     current = film;
     if (!host.isConnected) document.documentElement.append(host);
@@ -268,15 +268,15 @@
     try {
       await chrome.runtime.sendMessage({ t: 'wish', op, id, film: { title, url, image } });
     } catch {
-      label.textContent = 'Eklenti yenilenmiş, sayfayı yenile';
+      label.textContent = 'The extension was updated, reload the page';
     }
   });
-  button.addEventListener('mousedown', (e) => e.preventDefault()); // odak sayfada kalsın
+  button.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus on the page
   for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'contextmenu']) {
     host.addEventListener(type, (e) => e.stopPropagation());
   }
 
-  // -------------------------------------------------------------- imleci izle
+  // -------------------------------------------------------------- follow the cursor
 
   let x = -1;
   let y = -1;
@@ -287,7 +287,7 @@
   function look() {
     timer = null;
     if (!chrome.runtime?.id) {
-      // Eklenti yenilendi; bu kopya artık çalışmaz.
+      // The extension was reloaded; this copy no longer works.
       stop.abort();
       return hide();
     }
@@ -296,7 +296,7 @@
       missing = 0;
       if (film !== current) show(film);
     } else if (current && ++missing > 1) hide();
-    // Kart, imleç dururken de büyüyüp yer değiştirebiliyor.
+    // A card can grow and move even while the cursor is still.
     if (current || performance.now() - movedAt < 2000) timer = setTimeout(look, 180);
   }
 
@@ -319,7 +319,7 @@
   document.addEventListener(
     'scroll',
     (e) => {
-      // Düğmeye geçince Prime kartı kapatıp şeridi kaydırıyor; düğme imlecin altından kaçmasın.
+      // When the cursor reaches the button, Prime closes the card and scrolls the row; keep the button under the cursor.
       if (e.target !== document && button.matches(':hover')) return;
       hide();
       soon();

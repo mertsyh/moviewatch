@@ -1,10 +1,10 @@
 import { createRoom } from './room.js';
 import { createWatch, videoId } from './watch.js';
 
-// Panel küçük pencereye taşındığında getElementById onu bulamaz; bu yüzden baştan topluyoruz.
+// getElementById can't find the panel once it moves to the small window, so collect everything up front.
 const el = Object.fromEntries([...document.querySelectorAll('[id]')].map((e) => [e.id, e]));
 
-// ---------------------------------------------------------------- oda kodu (eklentidekiyle aynı biçim)
+// ---------------------------------------------------------------- room code (same format as the extension)
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map((n) => ALPHABET[n % 32]).join('');
@@ -17,7 +17,7 @@ const saved = {
     try {
       return localStorage.getItem(key);
     } catch {
-      return null; // gizli pencerede kapalı olabilir
+      return null; // may be disabled in a private window
     }
   },
   set: (key, value) => {
@@ -37,7 +37,7 @@ el.talk.checked = saved.get('talk') !== '0';
 let room = null;
 let watch = null;
 
-// ---------------------------------------------------------------- bildirim
+// ---------------------------------------------------------------- notifications
 
 let toastTimer;
 function toast(text) {
@@ -47,33 +47,33 @@ function toast(text) {
   toastTimer = setTimeout(() => (el.toast.hidden = true), 4500);
 }
 
-// ---------------------------------------------------------------- ekran
+// ---------------------------------------------------------------- screen
 
 function headline() {
   if (!room) {
     return invited
-      ? ['Birlikte izleyelim', 'Davet linkiyle geldin. Odaya girince partnerinle bağlanacaksın.']
-      : ['Birlikte izleyin', 'Odaya gir, davet linkini partnerine gönder. Kurulum gerekmez.'];
+      ? ['Let’s watch together', 'You came with an invite link. Enter the room to connect with your partner.']
+      : ['Watch together', 'Enter the room and send your partner the invite link. Nothing to install.'];
   }
   const s = room.state;
-  if (s.phase === 'offline') return ['Buluşma sunucusuna ulaşılamıyor', 'İnternetin varsa biraz bekle, kendiliğinden yeniden denenir.'];
-  if (s.phase === 'full') return ['Oda dolu', 'Bu kodla iki kişi zaten içeride. Az önce çıktıysan birkaç saniye bekle.'];
-  if (s.phase === 'opening') return ['Bağlanıyor', s.talk && s.mic === 'off' ? 'Tarayıcı mikrofon izni isterse izin ver.' : ''];
+  if (s.phase === 'offline') return ['Can’t reach the meeting server', 'If you’re online, wait a moment. It retries by itself.'];
+  if (s.phase === 'full') return ['Room is full', 'Two people are already in with this code. If you just left, wait a few seconds.'];
+  if (s.phase === 'opening') return ['Connecting', s.talk && s.mic === 'off' ? 'Allow the microphone if the browser asks.' : ''];
   if (s.phase === 'waiting') {
     return s.failedDials
-      ? ['Ağlarınız bağlanamıyor', 'Biriniz Wi-Fi yerine telefonunun internetini denesin.']
-      : ['Partnerin bekleniyor', 'Davet linkini gönder, tıklayıp girsin.'];
+      ? ['Your networks can’t connect', 'One of you can try mobile data instead of Wi-Fi.']
+      : ['Waiting for partner', 'Send the invite link, one click and they’re in.'];
   }
-  return ['Ne izliyoruz?', ''];
+  return ['What’s on?', ''];
 }
 
 function statusText(s) {
   if (s.phase !== 'linked') {
-    return { opening: 'Bağlanıyor', waiting: 'Partnerin bekleniyor', full: 'Oda dolu', offline: 'İnternet yok' }[s.phase];
+    return { opening: 'Connecting', waiting: 'Waiting for partner', full: 'Room is full', offline: 'No internet' }[s.phase];
   }
-  if (!s.partnerTalk) return 'Partnerin sesi kapattı';
-  if (s.partnerMuted) return 'Partnerinin mikrofonu kapalı';
-  return watch.synced ? 'Eşitlendi' : 'Partnerin burada';
+  if (!s.partnerTalk) return 'Your partner turned voice off';
+  if (s.partnerMuted) return 'Your partner is muted';
+  return watch.synced ? 'In sync' : 'Your partner is here';
 }
 
 function render() {
@@ -97,18 +97,18 @@ function render() {
   const noMic = s.mic === 'missing';
   el.mic.hidden = el.micSmall.hidden = !s.talk;
   el.mic.disabled = el.micSmall.disabled = noMic;
-  const label = noMic ? 'Mikrofon yok' : s.muted ? 'Mikrofonu aç' : 'Mikrofonu kapat';
+  const label = noMic ? 'No microphone' : s.muted ? 'Unmute mic' : 'Mute mic';
   el.mic.textContent = el.micSmall.title = label;
   el.micSmall.setAttribute('aria-label', label);
   for (const b of [el.mic, el.micSmall]) b.classList.toggle('off', s.muted || noMic);
   el.voice.hidden = !linked || !s.talk || !s.partnerTalk;
-  el.talkToggle.textContent = s.talk ? 'Yalnızca yazış' : 'Sesli konuş';
+  el.talkToggle.textContent = s.talk ? 'Chat only' : 'Voice on';
 
   const theirs = linked ? s.partnerMedia : null;
   const elsewhere = theirs && !/youtube\.com:/.test(theirs.key);
   el.theirs.hidden = !elsewhere;
   if (elsewhere) {
-    el.theirs.textContent = `Partnerin şunu açtı: ${theirs.title}`;
+    el.theirs.textContent = `Your partner opened: ${theirs.title}`;
     el.theirs.href = theirs.url;
   }
 
@@ -116,12 +116,12 @@ function render() {
   meDot.className = `me here ${s.meTalking ? 'talk' : ''}`;
   themDot.className = `them ${linked ? 'here' : ''} ${s.partnerTalking ? 'talk' : ''}`;
   if (!statusHold) el.status.textContent = statusText(s);
-  el.message.placeholder = linked ? 'Mesaj yaz' : 'Partnerin gelince yazabilirsin';
+  el.message.placeholder = linked ? 'Write a message' : 'Waiting for your partner';
   el.countStart.hidden = playing;
   el.countStart.disabled = !linked;
 }
 
-// ---------------------------------------------------------------- odaya gir, çık
+// ---------------------------------------------------------------- enter and leave the room
 
 let lastMic = null;
 let ticks = 0;
@@ -129,7 +129,7 @@ let ticks = 0;
 function enter() {
   const typed = cleanCode(el.code.value);
   if (!isCode(typed)) {
-    el.codeHint.textContent = 'Kod 10 karakter olmalı, örneğin KFTRA-92QMX.';
+    el.codeHint.textContent = 'The code has 10 characters, for example KFTRA-92QMX.';
     el.code.focus();
     return;
   }
@@ -146,11 +146,11 @@ function enter() {
     voiceEl: el.voiceOut,
     on: {
       change(s) {
-        if (phase === 'linked' && s.phase !== 'linked') toast('Partnerinin bağlantısı koptu');
-        if (phase !== 'linked' && s.phase === 'linked') toast('Partnerin geldi');
+        if (phase === 'linked' && s.phase !== 'linked') toast('Your partner lost connection');
+        if (phase !== 'linked' && s.phase === 'linked') toast('Your partner joined');
         phase = s.phase;
         if (s.mic !== lastMic && s.mic === 'missing') {
-          toast('Mikrofon açılamadı. Adres çubuğundaki simgeden izin ver, sonra “Yalnızca yazış” ve “Sesli konuş”a bas.');
+          toast('Couldn’t open the microphone. Allow it from the icon in the address bar, then press “Chat only” and “Voice on”.');
         }
         lastMic = s.mic;
         watch.duck(s.partnerTalking);
@@ -190,7 +190,7 @@ el.entry.addEventListener('submit', (e) => {
   enter();
 });
 el.leave.addEventListener('click', leave);
-// Sekme kapanınca oda yeri hemen boşalsın; geri tuşuyla dönülürse sayfa temiz açılsın.
+// Free the place in the room as soon as the tab closes; start clean when returning with the back button.
 addEventListener('pagehide', () => room?.close());
 addEventListener('pageshow', (e) => e.persisted && location.reload());
 
@@ -199,7 +199,7 @@ for (const button of [el.inviteBig, el.inviteNav]) {
     const link = `${location.origin}${location.pathname}#${code}`;
     try {
       await navigator.clipboard.writeText(link);
-      toast('Davet linki kopyalandı, partnerine gönder');
+      toast('Invite link copied, send it to your partner');
     } catch {
       toast(link);
     }
@@ -225,8 +225,8 @@ el.open.addEventListener('submit', (e) => {
   el.linkHint.textContent = id
     ? ''
     : /netflix|primevideo|amazon|disney|hbomax|mubi|tabii|exxen|gain/i.test(el.link.value)
-      ? 'Bu site başka sayfanın içinde açılmaya izin vermiyor. Aşağıdaki küçük pencereyi kullan.'
-      : 'Bu bir YouTube linki değil. Videonun adres çubuğundaki linkini yapıştır.';
+      ? 'This site can’t be opened inside another page. Use the small window below.'
+      : 'This isn’t a YouTube link. Paste the video’s link from the address bar.';
   if (!id) return;
   el.link.value = '';
   watch.open(id);
@@ -237,12 +237,12 @@ el.change.addEventListener('click', () => {
 });
 el.full.addEventListener('click', () => el.hall.requestFullscreen());
 
-// ---------------------------------------------------------------- yazışma
+// ---------------------------------------------------------------- chat
 
-let small = false; // sayfada: simge, küçük pencerede: tek satır
+let small = false; // on the page: an icon, in the small window: a single line
 let unread = 0;
 let previewTimer;
-let statusHold = false; // tek satırdayken son mesaj durum yazısının yerinde görünür
+let statusHold = false; // in single-line mode the last message takes the place of the status text
 
 function setSmall(value) {
   small = value;
@@ -252,7 +252,7 @@ function setSmall(value) {
   el.bubble.hidden = !small || !!pip;
   el.unread.hidden = !unread;
   el.unread.textContent = unread > 9 ? '9+' : unread;
-  el.shrink.title = small ? 'Büyüt' : 'Küçült';
+  el.shrink.title = small ? 'Expand' : 'Minimise';
   el.shrink.setAttribute('aria-label', el.shrink.title);
   el.float.hidden = !!pip || !canFloat;
   document.body.classList.toggle('panel-side', !small && !pip);
@@ -296,7 +296,7 @@ function endPreview() {
 function clearMessages() {
   const p = document.createElement('p');
   p.className = 'empty';
-  p.textContent = 'Henüz mesaj yok. Yazdıkların odadan çıkınca silinir.';
+  p.textContent = 'No messages yet. They are erased when you leave the room.';
   el.log.replaceChildren(p);
   unread = 0;
   clearTimeout(previewTimer);
@@ -306,7 +306,7 @@ function clearMessages() {
 function sendMessage() {
   const text = el.message.value.trim();
   if (!text) return;
-  if (!room.send({ t: 'chat', text })) return toast('Partnerin gelince yazabilirsin');
+  if (!room.send({ t: 'chat', text })) return toast('You can write once your partner is here');
   addMessage('me', text);
   el.message.value = '';
 }
@@ -332,7 +332,7 @@ el.shrink.addEventListener('click', () => {
   resizePip();
 });
 
-// ---------------------------------------------------------------- filmin üstünde duran küçük pencere
+// ---------------------------------------------------------------- the small window that floats over the film
 
 const canFloat = 'documentPictureInPicture' in window;
 const PIP = { width: 320, height: 440, smallHeight: 52 };
@@ -342,7 +342,7 @@ let pip = null;
 if (!canFloat) {
   el.floatBig.hidden = true;
   el.floatHint.textContent =
-    'Filmin üstünde duran küçük pencere bilgisayarda Chrome veya Edge ile açılır. Bu tarayıcıda sayfayı açık tutarak konuşup yazışabilirsiniz.';
+    'The small window that floats over the film needs Chrome or Edge on a computer. In this browser you can talk and chat by keeping the page open.';
 }
 
 function resizePip() {
@@ -351,7 +351,7 @@ function resizePip() {
   try {
     pip.resizeTo(PIP.width + frame.w, (small ? PIP.smallHeight : PIP.height) + frame.h);
   } catch {
-    // Boyut değişmese de içerik küçülür; pencere kenarından elle ayarlanabilir.
+    // Even if the size doesn't change the content shrinks; the window can be resized by hand.
   }
 }
 
@@ -361,25 +361,25 @@ async function float() {
   try {
     w = await documentPictureInPicture.requestWindow({ width: PIP.width, height: PIP.height });
   } catch {
-    return toast('Küçük pencere açılamadı, düğmeye tekrar bas');
+    return toast('Couldn’t open the small window, press the button again');
   }
   pip = w;
   const css = w.document.createElement('link');
   css.rel = 'stylesheet';
   css.href = new URL('style.css', location.href);
   w.document.head.append(css);
-  w.document.documentElement.lang = 'tr';
+  w.document.documentElement.lang = 'en';
   w.document.title = 'Moviewatch';
   w.document.body.className = 'pip';
   w.document.body.append(el.panel);
-  el.floatBig.textContent = 'Küçük pencere açık';
+  el.floatBig.textContent = 'Small window is open';
   el.floatHint.textContent =
-    'Şimdi filmi başka sekmede aç. Bu sekmeyi kapatma: kapatırsan küçük pencere ve konuşma da kapanır.';
+    'Now open the film in another tab. Keep this tab open: closing it also ends the small window and the call.';
   setSmall(false);
   w.addEventListener('pagehide', () => {
     pip = null;
     el.dock.prepend(el.panel);
-    el.floatBig.textContent = 'Küçük pencereyi aç';
+    el.floatBig.textContent = 'Open small window';
     el.floatHint.textContent = FLOAT_HINT;
     endPreview();
     setSmall(false);
@@ -388,14 +388,14 @@ async function float() {
 el.float.addEventListener('click', float);
 el.floatBig.addEventListener('click', float);
 
-// ---------------------------------------------------------------- birlikte başlat
+// ---------------------------------------------------------------- start together
 
 const COUNT_MS = 3400;
 let countEnd = 0;
 
 function startCount(ms) {
   countEnd = performance.now() + ms;
-  // Sesler önceden planlanır; sekme arka planda olsa da tam zamanında çalar.
+  // Sounds are scheduled ahead, so they play on time even if the tab is in the background.
   const { audio } = room;
   const start = audio.currentTime + ms / 1000;
   for (const [before, hz, length] of [[3, 620, 0.12], [2, 620, 0.12], [1, 620, 0.12], [0, 930, 0.4]]) {
@@ -418,7 +418,7 @@ function drawCount() {
   const left = countEnd - performance.now();
   if (left < -1800) return stopCount();
   el.count.hidden = false;
-  el.count.textContent = left > 0 ? Math.min(3, Math.ceil(left / 1000)) : 'Oynat!';
+  el.count.textContent = left > 0 ? Math.min(3, Math.ceil(left / 1000)) : 'Play!';
 }
 
 function stopCount() {

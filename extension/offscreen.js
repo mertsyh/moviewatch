@@ -1,7 +1,7 @@
-// Oda: iki kişi arasındaki bağlantı, mikrofon ve ses burada.
+// The room: the connection between two people, the microphone and the voice live here.
 //
-// Aynı koda giren iki kişi "a" ve "b" yerlerinden birini alır. b her zaman a'yı arar;
-// bağlantı koparsa b tekrar arar. Üçüncü biri giremez, çünkü iki yer de doludur.
+// Two people entering the same code each take one of the places "a" and "b". b always calls a;
+// if the connection drops, b calls again. A third person can't get in because both places are taken.
 
 const query = new URLSearchParams(location.search);
 const code = query.get('code');
@@ -20,7 +20,7 @@ if (query.get('turn')) {
 const room = {
   phase: 'opening', // opening | waiting | linked | full | offline
   slot: null,
-  talk: query.get('talk') !== '0', // sesli konuşma açık mı; kapalıysa yalnızca yazışılır
+  talk: query.get('talk') !== '0', // is voice on; if not, chat only
   mic: 'ok', // ok | missing | off
   muted: false,
   voice: Number(query.get('voice')),
@@ -29,7 +29,7 @@ const room = {
   partnerMuted: false,
   partnerTalk: true,
   partnerMedia: null,
-  mediaSeq: 0, // partnerin videosu her (yeniden) açıldığında artar
+  mediaSeq: 0, // goes up each time the partner's video is (re)opened
   failedDials: 0,
 };
 
@@ -37,11 +37,11 @@ const voiceEl = document.getElementById('voice');
 voiceEl.volume = room.voice / 100;
 voiceEl.muted = !room.talk;
 
-// ---------------------------------------------------------------- sekmeler ve popup
+// ---------------------------------------------------------------- tabs and popup
 
 const tabs = new Map(); // port -> media
 const popups = new Set();
-let activeTab = null; // eşitlenen sekme
+let activeTab = null; // the synced tab
 
 function publishRoom() {
   for (const port of tabs.keys()) port.postMessage({ t: 'room', room, active: port === activeTab });
@@ -86,7 +86,7 @@ function setTalk(talk) {
   openMic();
 }
 
-// Yazışma yalnızca bu odanın belleğinde durur; odadan çıkınca silinir.
+// The chat lives only in this room's memory and is erased on leaving.
 const chat = [];
 
 function addChat(from, text) {
@@ -99,8 +99,8 @@ function addChat(from, text) {
   if (from === 'me') toPartner({ t: 'chat', text: clean });
 }
 
-// İstek listesi: her değişiklikte bütün liste gider; biri çevrimdışıyken eklenenler de böylece ulaşır.
-// PeerJS 16 KB'tan büyük mesajı göndermediği için liste parçalara bölünür.
+// Wish list: every change sends the whole list, so films added while one side was offline arrive too.
+// PeerJS won't send messages over 16 KB, so the list is split into parts.
 async function sendWish() {
   if (!conn) return;
   const wish = await chrome.runtime.sendMessage({ t: 'wish-get' }).catch(() => null);
@@ -123,7 +123,7 @@ async function sendWish() {
   flush(true);
 }
 
-let wishRows = null; // partnerden gelmekte olan liste
+let wishRows = null; // the list arriving from the partner
 
 function onWish({ first, last, rows }) {
   if (first) wishRows = [];
@@ -145,8 +145,8 @@ chrome.runtime.onConnect.addListener((port) => {
     tabs.set(port, null);
     port.postMessage({ t: 'chat', entries: chat, history: true });
     port.onDisconnect.addListener(() => {
-      void chrome.runtime.lastError; // okunmazsa Chrome "Hatalar" sayfasına yazıyor
-      tabs.delete(port); // önce sil: kapanmış porta mesaj atmak hata verir
+      void chrome.runtime.lastError; // if left unread, Chrome logs it on the "Errors" page
+      tabs.delete(port); // delete first: posting to a closed port throws
       if (activeTab !== port) return;
       activeTab = null;
       sendMyMedia();
@@ -173,7 +173,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   else if (msg?.t === 'talk') setTalk(msg.on);
 });
 
-// ---------------------------------------------------------------- mikrofon
+// ---------------------------------------------------------------- microphone
 
 const audio = new AudioContext();
 let micStream = null;
@@ -183,7 +183,7 @@ let voiceMeter = null;
 function meter(stream) {
   const source = audio.createMediaStreamSource(stream);
   const analyser = audio.createAnalyser();
-  analyser.fftSize = 8192; // yaklaşık 170 ms; 100 ms'de bir bakıldığı için arada ses kaçmaz
+  analyser.fftSize = 8192; // about 170 ms; checked every 100 ms, so no sound slips through
   source.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
   let loudUntil = 0;
@@ -208,10 +208,10 @@ async function openMic() {
     stream = await navigator.mediaDevices
       .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
       .catch(() => null);
-    if (turn !== micTurn) return stream?.getTracks().forEach((t) => t.stop()); // bu arada ayar değişti
+    if (turn !== micTurn) return stream?.getTracks().forEach((t) => t.stop()); // the setting changed in the meantime
   }
   const mic = stream ? 'ok' : room.talk ? 'missing' : 'off';
-  // Mikrofon yoksa sessiz bir hat gönder ki bağlantı kurulsun ve partner duyulabilsin.
+  // Without a microphone, send a silent track so the call connects and the partner can be heard.
   stream ??= audio.createMediaStreamDestination().stream;
   const previous = micStream;
   micStream = stream;
@@ -227,24 +227,24 @@ async function openMic() {
   set({ mic });
 }
 
-// Kulaklık takılıp çıkarılınca yeni varsayılan mikrofona geç.
+// Switch to the new default microphone when headphones are plugged in or out.
 let deviceTimer;
 navigator.mediaDevices.addEventListener('devicechange', () => {
   clearTimeout(deviceTimer);
   deviceTimer = setTimeout(openMic, 800);
 });
 
-// ---------------------------------------------------------------- bağlantı
+// ---------------------------------------------------------------- connection
 
 let peer = null;
-let conn = null; // açık veri kanalı
-let dialing = null; // henüz açılmamış arama
+let conn = null; // the open data channel
+let dialing = null; // a call that hasn't opened yet
 let call = null;
 let dialAt = 0;
 let callAt = 0;
 let claimAt = 0;
 let reconnectAt = 0;
-let askedAt = 0; // buluşma sunucusuna son başvuru
+let askedAt = 0; // last request to the meeting server
 let lastSeen = 0;
 let rtt = 0;
 
@@ -279,7 +279,7 @@ function claim(slot) {
     if (err.type === 'unavailable-id') {
       if (conn) return;
       if (slot === 'a') return claim('b');
-      // İki yer de dolu: ya oda dolu ya da eski bağlantımız sunucudan henüz düşmedi.
+      // Both places are taken: either the room is full or the server hasn't dropped our old connection yet.
       claimAt = now() + 3000;
       if (++claim.fullCount >= 4) set({ phase: 'full' });
     } else if (err.type === 'peer-unavailable') {
@@ -293,7 +293,7 @@ function claim(slot) {
 }
 claim.fullCount = 0;
 
-// Partner odada ama arama bu sürede açılmadıysa ağlar birbirine ulaşamıyor demektir.
+// If the partner is in the room but the call doesn't open within this time, the networks can't reach each other.
 const DIAL_TIMEOUT = 20000;
 
 function dial() {
@@ -379,8 +379,8 @@ function fromPartner(msg) {
   else if (msg.t === 'sync') activeTab?.postMessage({ t: 'sync', m: msg.m, lat: rtt / 2000 });
 }
 
-// Partnerden gelen adres tıklanabilir oluyor; yalnızca desteklenen sitelere izin ver.
-// (chrome.runtime.getManifest offscreen sayfalarında yok, o yüzden dosyadan okunuyor.)
+// The partner's address becomes clickable, so allow supported sites only.
+// (chrome.runtime.getManifest doesn't exist in offscreen pages, so it is read from the file.)
 let allowedSites = [];
 
 async function loadAllowedSites() {
@@ -403,7 +403,7 @@ function cleanMedia(m) {
   return ok ? { key: String(m.key).slice(0, 300), title: String(m.title).slice(0, 120), url: url.href } : null;
 }
 
-// ---------------------------------------------------------------- saat
+// ---------------------------------------------------------------- clock
 
 let ticks = 0;
 
@@ -414,7 +414,7 @@ function tick() {
   });
   if (++ticks % 10) return;
 
-  // Saniyede bir: bağlantıyı ayakta tut.
+  // Once a second: keep the connection alive.
   const t = now();
   if (conn) {
     if (t - lastSeen > 9000) return unlink();
@@ -425,7 +425,7 @@ function tick() {
   } else if (peer?.open && room.slot === 'b' && t > dialAt) {
     dial();
   } else if (peer && !peer.open && !peer.disconnected && t - askedAt > 10000) {
-    set({ phase: 'offline' }); // sunucu ne kabul etti ne reddetti; baştan dene
+    set({ phase: 'offline' }); // the server neither accepted nor refused; start over
     claim('a');
   }
   if (peer?.disconnected && !peer.destroyed && t > reconnectAt) {

@@ -9,10 +9,10 @@ async function ask() {
     stream.getTracks().forEach((t) => t.stop());
   } catch (err) {
     const missing = err.name === 'NotFoundError';
-    $('title').textContent = missing ? 'Mikrofon bulunamadı' : 'Mikrofon izni verilmedi';
+    $('title').textContent = missing ? 'No microphone found' : 'Microphone permission was denied';
     $('text').textContent = missing
-      ? 'Mikrofonunu veya kulaklığını tak, sonra tekrar dene.'
-      : 'Adres çubuğunun solundaki simgeye tıkla, Mikrofon’u “İzin ver” yap, sonra tekrar dene.';
+      ? 'Plug in your microphone or headset, then try again.'
+      : 'Click the icon to the left of the address bar, set Microphone to “Allow”, then try again.';
     $('retry').hidden = $('textOnly').hidden = false;
     return;
   }
@@ -24,8 +24,8 @@ async function enter(talk) {
   if (await isOpen()) await chrome.runtime.sendMessage({ t: 'talk', on: talk }).catch(() => {});
   else await openRoom();
   $('retry').hidden = $('textOnly').hidden = true;
-  $('title').textContent = 'Odaya girdin';
-  $('text').textContent = 'Bu sekmeyi kapatıp filmi açabilirsin.';
+  $('title').textContent = 'You’re in the room';
+  $('text').textContent = 'You can close this tab and open the film.';
 }
 
 $('retry').addEventListener('click', ask);

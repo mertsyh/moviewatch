@@ -1,12 +1,12 @@
-// İstek listesinin kuralları. Film sayfaları, popup, liste sayfası ve background.js ortak kullanır.
+// The rules of the wish list. Shared by film pages, the popup, the list page and background.js.
 //
-// Depoda iki liste durur: wish = benimki, partnerWish = partnerimden gelen son kopya.
-//   items: { id: {title, url, image, at} }   istenen filmler, at = eklendiği an
-//   gone:  { id: an }                        listeden çıkarılanlar; bu andan önce eklenmiş olanlar iki tarafta da görünmez
+// Storage holds two lists: wish = mine, partnerWish = the last copy from my partner.
+//   items: { id: {title, url, image, at} }   wanted films, at = when it was added
+//   gone:  { id: time }                      removed films; anything added before that time is hidden on both sides
 globalThis.wishlist = (() => {
   const empty = () => ({ items: {}, gone: {} });
 
-  // Aynı film Netflix'te "INCEPTION", Prime'da "Inception (Türkçe Dublaj)" yazsa da tek film sayılsın.
+  // "INCEPTION" on Netflix and "Inception (Türkçe Dublaj)" on Prime should count as one film.
   const fold = (title) =>
     title
       .toLocaleLowerCase('tr')
@@ -17,13 +17,13 @@ globalThis.wishlist = (() => {
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
 
-  // YouTube'da farklı videolar aynı adı taşıyabildiği için orada video kimliği geçerli.
+  // Different YouTube videos can share a title, so the video id is used there.
   function idOf({ title, url }) {
     const video = url?.match(/youtube\.com\/watch\?v=([\w-]{11})/)?.[1];
     return video ? `yt:${video}` : `t:${fold(title) || title}`;
   }
 
-  // İki listeyi birleştirir, en yeni en başta. mine / theirs: kim istiyor.
+  // Merges the two lists, newest first. mine / theirs: who wants it.
   function merge(mine, theirs) {
     mine ||= empty();
     theirs ||= empty();
@@ -43,18 +43,18 @@ globalThis.wishlist = (() => {
   }
 
   const PLATFORMS = [
-    [/(^|\.)netflix\.com$/, 'Netflix’te'],
-    [/(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/, 'Prime Video’da'],
-    [/(^|\.)youtube\.com$/, 'YouTube’da'],
-    [/(^|\.)disneyplus\.com$/, 'Disney+’ta'],
-    [/(^|\.)(hbomax|max)\.com$/, 'HBO Max’te'],
-    [/(^|\.)mubi\.com$/, 'MUBI’de'],
-    [/(^|\.)tabii\.com$/, 'tabii’de'],
-    [/(^|\.)exxen\.com$/, 'Exxen’de'],
-    [/(^|\.)gain\.tv$/, 'GAİN’de'],
-    [/(^|\.)crunchyroll\.com$/, 'Crunchyroll’da'],
+    [/(^|\.)netflix\.com$/, 'Netflix'],
+    [/(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/, 'Prime Video'],
+    [/(^|\.)youtube\.com$/, 'YouTube'],
+    [/(^|\.)disneyplus\.com$/, 'Disney+'],
+    [/(^|\.)(hbomax|max)\.com$/, 'HBO Max'],
+    [/(^|\.)mubi\.com$/, 'MUBI'],
+    [/(^|\.)tabii\.com$/, 'tabii'],
+    [/(^|\.)exxen\.com$/, 'Exxen'],
+    [/(^|\.)gain\.tv$/, 'GAİN'],
+    [/(^|\.)crunchyroll\.com$/, 'Crunchyroll'],
   ];
-  // "Netflix’te", "Prime Video’da"...
+  // "Netflix", "Prime Video"...
   const placeOf = (url) => (url && PLATFORMS.find(([host]) => host.test(new URL(url).hostname))?.[1]) || '';
 
   return { empty, idOf, merge, placeOf };
