@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İstek listesi</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="list.css">
+</head>
+<body class="wish">
+  <header>
+    <h1>İstek listesi</h1>
+    <p id="partner" role="status"></p>
+    <form id="add">
+      <input id="name" maxlength="150" autocomplete="off" aria-label="Filmin adı" placeholder="Adını yazarak ekle">
+      <button>Ekle</button>
+    </form>
+  </header>
+
+  <main id="lists"></main>
+
+  <section id="empty" hidden>
+    <h2>Listen boş</h2>
+    <p>Prime, Netflix ya da YouTube’da gezerken bir filmin üzerine gel ve köşesinde çıkan <b class="plus">+</b> düğmesine bas. Film burada birikir, tarayıcıyı kapatsan da silinmez.</p>
+  </section>
+
+  <label class="check"><input id="button" type="checkbox"> Filmlerin üzerine gelince + düğmesini göster</label>
+
+  <div id="undo" role="status" hidden><span></span><button type="button">Geri al</button></div>
+  <script src="wishlist.js"></script>
+  <script type="module" src="list.js"></script>
+</body>
+</html>

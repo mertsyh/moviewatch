@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Moviewatch",
+  "version": "1.3.1",
+  "description": "Birlikte izleyin: oynatma eşitlenir, sesiniz doğrudan birbirinize gider.",
+  "minimum_chrome_version": "116",
+  "permissions": ["offscreen", "storage", "scripting"],
+  "host_permissions": [
+    "https://*.youtube.com/*",
+    "https://*.netflix.com/*",
+    "https://*.primevideo.com/*",
+    "https://*.amazon.com/*",
+    "https://*.amazon.com.tr/*",
+    "https://*.disneyplus.com/*",
+    "https://*.hbomax.com/*",
+    "https://*.max.com/*",
+    "https://*.mubi.com/*",
+    "https://*.tabii.com/*",
+    "https://*.exxen.com/*",
+    "https://*.gain.tv/*",
+    "https://*.crunchyroll.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Moviewatch",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "commands": {
+    "toggle-mute": {
+      "suggested_key": { "default": "Alt+M" },
+      "description": "Mikrofonu aç / kapat"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.youtube.com/*",
+        "https://*.netflix.com/*",
+        "https://*.primevideo.com/*",
+        "https://*.amazon.com/*",
+        "https://*.amazon.com.tr/*",
+        "https://*.disneyplus.com/*",
+        "https://*.hbomax.com/*",
+        "https://*.max.com/*",
+        "https://*.mubi.com/*",
+        "https://*.tabii.com/*",
+        "https://*.exxen.com/*",
+        "https://*.gain.tv/*",
+        "https://*.crunchyroll.com/*"
+      ],
+      "js": ["wishlist.js", "content.js", "wish.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://*.netflix.com/*"],
+      "js": ["netflix-page.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ]
+}

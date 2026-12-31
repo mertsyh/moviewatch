@@ -1,0 +1,16 @@
+# Dağıtım paketi: extension/ klasöründen üretilir
+*.zip
+KURULUM.txt
+
+# İşletim sistemi ve editör
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Yerel
+node_modules/
+*.log
+.env*
+.claude/
